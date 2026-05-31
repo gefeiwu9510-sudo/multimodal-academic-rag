@@ -1,0 +1,69 @@
+---
+description: Backend and frontend coding conventions for MultiModeRAG
+globs: backend/**/*.py,frontend/**/*.{ts,tsx}
+alwaysApply: false
+---
+
+# MultiModeRAG Code Conventions
+
+## Backend (`backend/`)
+
+### Structure
+
+- `app/api/` — route handlers only; no business logic
+- `app/services/` — ingestion, rag, llm, storage
+- `app/schemas/` — Pydantic request/response models
+- `app/db/models.py` — SQLAlchemy models
+
+### Patterns
+
+- LLM calls via `get_llm_client()` adapter (DeepSeek | DashScope); never hardcode provider
+- RAG output schema: `{answer, citations[], figure_ids[]}`; `figure_ids` overridden by retrieval linker
+- Table chunks: store `structured` JSON; set `embedding_text` from `table_to_markdown()`
+- Extract `mentioned_labels` from chunk text for figure linkage
+- API keys and endpoints from `app.config.settings`
+
+```python
+# ✅ GOOD — config-driven
+from app.services.llm.factory import get_llm_client
+client = get_llm_client()
+
+# ❌ BAD — hardcoded keys or provider
+client = OpenAI(api_key="sk-...")
+```
+
+### Testing
+
+- TDD with pytest; mock httpx, OSS, Qdrant in unit tests
+- Use `TestClient` for API tests; `AsyncMock` for async RAG pipeline
+
+---
+
+## Frontend (`frontend/`)
+
+### Structure
+
+- `src/api/client.ts` — all fetch calls; pages never call fetch directly
+- `src/types/` — shared Paper, ChatResponse, Citation types
+- `src/i18n/` — all user-visible strings via `useTranslation()`; no hardcoded CN/EN
+
+### PDF Viewer
+
+- Use pdf.js with normalized bbox `[x0,y0,x1,y1]` (0–1) for `BboxOverlay`
+- Citation/figure clicks call `navigate(page, bbox?)`; viewer reacts via `navTarget` prop
+
+### Patterns
+
+```tsx
+// ✅ GOOD — typed API client
+const response = await paperChat(paperId, message, sessionId);
+
+// ❌ BAD — inline fetch in component
+fetch(`/api/papers/${id}/chat`, { ... })
+```
+
+### UI
+
+- Split reader: PDF left, chat + FigurePanel right
+- Disable Q&A when paper status is not `ready` or `partial`
+- Show parse warnings on `partial` status papers

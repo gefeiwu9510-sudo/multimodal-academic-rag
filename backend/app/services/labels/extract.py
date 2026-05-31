@@ -1,0 +1,13 @@
+import re
+
+FIGURE_RE = re.compile(r"\b(?:Figure|Fig\.?)\s+(\d+)\b", re.IGNORECASE)
+TABLE_RE = re.compile(r"\bTable\s+(\d+)\b", re.IGNORECASE)
+
+
+def extract_mentioned_labels(text: str) -> list[str]:
+    labels: set[str] = set()
+    for match in FIGURE_RE.finditer(text):
+        labels.add(f"Figure {match.group(1)}")
+    for match in TABLE_RE.finditer(text):
+        labels.add(f"Table {match.group(1)}")
+    return sorted(labels)

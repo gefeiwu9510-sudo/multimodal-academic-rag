@@ -1,0 +1,27 @@
+---
+description: MultiModeRAG project context and workflow
+alwaysApply: true
+---
+
+# MultiModeRAG Core
+
+Personal academic paper RAG: PDF upload → structured ingestion → grounded Q&A with figure thumbnails and in-app PDF citations.
+
+## Principles
+
+- **Accuracy first**: parsing quality > speed; strict citation grounding; no unsourced claims
+- **Tables**: canonical JSON `{headers, rows}`; Markdown only for LLM context
+- **Figures**: image assets + caption + bbox; UI display is retrieval-driven, not LLM-picked
+- **Single user**: SQLite + local Qdrant; no multi-tenancy in v1
+
+## Workflow
+
+- Specs live in `openspec/changes/multimodal-academic-rag/`
+- Implementation plans: `docs/superpowers/plans/2026-05-31-multimodal-academic-rag-plan*.md`
+- Use `/opsx-apply` for spec-driven implementation; explore mode for design only (no code)
+
+## Stack
+
+- Backend: FastAPI, SQLAlchemy, Qdrant, Aliyun OSS
+- Frontend: Vite + React + TypeScript + pdf.js + react-i18next
+- APIs: SiliconFlow (bge-m3, reranker), DeepSeek-V3 or Qwen-Max (user-selectable)

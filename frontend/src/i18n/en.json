@@ -1,0 +1,20 @@
+{
+  "library.title": "Paper Library",
+  "library.upload": "Upload PDF",
+  "library.empty": "No papers yet. Upload a PDF to get started.",
+  "library.addTag": "Add",
+  "library.addTagPlaceholder": "New tag…",
+  "library.removeTag": "Remove tag {{tag}}",
+  "status.pending": "Pending",
+  "status.processing": "Processing",
+  "status.ready": "Ready",
+  "status.partial": "Partial",
+  "status.failed": "Failed",
+  "reader.ask": "Ask a question…",
+  "reader.send": "Send",
+  "reader.figures": "Related Figures",
+  "settings.title": "Settings",
+  "settings.llm": "LLM Provider",
+  "settings.deepseek": "DeepSeek-V3",
+  "settings.qwen": "Qwen-Max"
+}

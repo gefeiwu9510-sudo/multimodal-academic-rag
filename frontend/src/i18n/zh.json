@@ -1,0 +1,20 @@
+{
+  "library.title": "论文库",
+  "library.upload": "上传 PDF",
+  "library.empty": "暂无论文，上传一篇开始阅读",
+  "library.addTag": "添加",
+  "library.addTagPlaceholder": "新标签…",
+  "library.removeTag": "移除标签 {{tag}}",
+  "status.pending": "等待处理",
+  "status.processing": "处理中",
+  "status.ready": "就绪",
+  "status.partial": "部分完成",
+  "status.failed": "处理失败",
+  "reader.ask": "输入问题…",
+  "reader.send": "发送",
+  "reader.figures": "相关图表",
+  "settings.title": "设置",
+  "settings.llm": "LLM 提供商",
+  "settings.deepseek": "DeepSeek-V3",
+  "settings.qwen": "Qwen-Max"
+}
