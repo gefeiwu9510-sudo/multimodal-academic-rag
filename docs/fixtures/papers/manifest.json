@@ -1,0 +1,50 @@
+[
+  {
+    "id": "1706.03762",
+    "filename": "1706.03762-attention.pdf",
+    "title": "Attention Is All You Need",
+    "traits": ["multi-figure", "equations", "single-column"]
+  },
+  {
+    "id": "1810.04805",
+    "filename": "1810.04805-bert.pdf",
+    "title": "BERT: Pre-training of Deep Bidirectional Transformers",
+    "traits": ["tables", "multi-figure"]
+  },
+  {
+    "id": "2005.14165",
+    "filename": "2005.14165-gpt3.pdf",
+    "title": "Language Models are Few-Shot Learners",
+    "traits": ["long-document", "tables", "appendix"]
+  },
+  {
+    "id": "2103.00020",
+    "filename": "2103.00020-clip.pdf",
+    "title": "Learning Transferable Visual Models From Natural Language Supervision",
+    "traits": ["multi-figure", "tables"]
+  },
+  {
+    "id": "2010.11929",
+    "filename": "2010.11929-vit.pdf",
+    "title": "An Image is Worth 16x16 Words",
+    "traits": ["multi-figure", "tables"]
+  },
+  {
+    "id": "1409.0473",
+    "filename": "1409.0473-nmt.pdf",
+    "title": "Neural Machine Translation by Jointly Learning to Align and Translate",
+    "traits": ["dual-column", "figures"]
+  },
+  {
+    "id": "1312.6114",
+    "filename": "1312.6114-vae.pdf",
+    "title": "Auto-Encoding Variational Bayes",
+    "traits": ["figures", "equations"]
+  },
+  {
+    "id": "1606.05328",
+    "filename": "1606.05328-resnet.pdf",
+    "title": "Deep Residual Learning for Image Recognition",
+    "traits": ["multi-figure", "tables"]
+  }
+]

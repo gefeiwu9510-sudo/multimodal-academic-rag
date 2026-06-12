@@ -18,7 +18,7 @@ def test_run_indexing_sets_ready_status(db_session):
     db_session.commit()
 
     with patch("app.services.ingestion.worker.SessionLocal") as session_local, patch(
-        "app.services.ingestion.worker.OSSStorage"
+        "app.services.ingestion.worker.get_storage"
     ) as oss_cls, patch(
         "app.services.ingestion.worker.embed_texts",
         new=AsyncMock(return_value=[[0.1] * 1024, [0.2] * 1024, [0.3] * 1024]),

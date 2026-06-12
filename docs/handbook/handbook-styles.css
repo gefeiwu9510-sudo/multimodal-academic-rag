@@ -1,0 +1,59 @@
+:root {
+  --text: #1e293b;
+  --muted: #64748b;
+  --accent: #2563eb;
+  --border: #e2e8f0;
+  --bg-code: #f8fafc;
+  --bg-table-head: #eff6ff;
+}
+* { box-sizing: border-box; }
+body {
+  font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  color: var(--text);
+  line-height: 1.65;
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 40px 48px 80px;
+  font-size: 11pt;
+}
+h1 { font-size: 26pt; color: #0f172a; border-bottom: 3px solid var(--accent); padding-bottom: 12px; margin-top: 0; }
+h2 { font-size: 16pt; color: #0f172a; margin-top: 36px; page-break-after: avoid; border-left: 4px solid var(--accent); padding-left: 12px; }
+h3 { font-size: 13pt; color: #334155; margin-top: 24px; page-break-after: avoid; }
+h4 { font-size: 11.5pt; margin-top: 16px; color: #475569; }
+p, li { orphans: 3; widows: 3; }
+.subtitle { color: var(--muted); font-size: 12pt; margin-bottom: 32px; }
+.toc { background: var(--bg-code); border: 1px solid var(--border); padding: 16px 24px; margin: 24px 0 40px; }
+.toc ol { margin: 0; padding-left: 20px; }
+.toc a { color: var(--accent); text-decoration: none; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0 20px;
+  font-size: 10pt;
+  page-break-inside: avoid;
+}
+th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+th { background: var(--bg-table-head); font-weight: 600; }
+tr:nth-child(even) td { background: #fafafa; }
+pre {
+  background: var(--bg-code);
+  border: 1px solid var(--border);
+  padding: 12px 14px;
+  font-size: 9pt;
+  line-height: 1.45;
+  page-break-inside: avoid;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+code { font-family: Consolas, "Courier New", monospace; font-size: 9.5pt; background: #f1f5f9; padding: 1px 4px; border-radius: 3px; }
+.flow-box { border: 2px solid var(--accent); border-radius: 8px; padding: 14px 18px; margin: 16px 0; background: #f8fbff; }
+.concept-box { border: 1px solid #bfdbfe; border-radius: 8px; padding: 14px 18px; margin: 16px 0; background: #f0f9ff; }
+.concept-box h4 { margin-top: 0; color: #1e40af; }
+.io-tag { display: inline-block; background: #dbeafe; color: #1d4ed8; padding: 2px 8px; border-radius: 4px; font-size: 9pt; font-weight: 600; margin-right: 6px; }
+.metric-ok { color: #15803d; font-weight: 600; }
+.tag { display: inline-block; background: #e0e7ff; color: #3730a3; font-size: 8.5pt; padding: 2px 6px; border-radius: 3px; margin-right: 4px; }
+.page-break { page-break-before: always; }
+@media print {
+  body { padding: 24px 32px; }
+  a { color: var(--text); }
+}

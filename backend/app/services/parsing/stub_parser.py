@@ -1,3 +1,4 @@
+from app.services.ingestion.images import _PLACEHOLDER_PNG
 from app.services.parsing.base import (
     ParseResult,
     ParsedChunk,
@@ -36,7 +37,7 @@ class StubParser:
                     caption="Overview of the architecture",
                     page=1,
                     bbox=[0.1, 0.3, 0.8, 0.7],
-                    image_bytes=b"\x89PNG\r\n\x1a\n",
+                    image_bytes=_PLACEHOLDER_PNG,
                 )
             ],
             warnings=[],

@@ -6,6 +6,7 @@ export interface Citation {
   section?: string;
   paper_id?: string;
   paper_title?: string;
+  bbox?: number[];
 }
 
 export interface FigureThumb {
@@ -22,4 +23,16 @@ export interface ChatResponse {
   citations: Citation[];
   figure_ids: string[];
   figures: FigureThumb[];
+}
+
+export interface HistoryMessage {
+  role: "user" | "assistant";
+  content: string;
+  citations?: Citation[];
+  figures?: FigureThumb[];
+}
+
+export interface ChatHistoryResponse {
+  session_id: string | null;
+  messages: HistoryMessage[];
 }

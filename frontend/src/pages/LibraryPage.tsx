@@ -28,7 +28,7 @@ export default function LibraryPage() {
         <h1 className="text-2xl font-bold">{t("library.title")}</h1>
         <div className="flex gap-3 items-center">
           <Link to="/settings" className="text-sm text-gray-600">
-            Settings
+            {t("library.settings")}
           </Link>
           <PaperUpload onUpload={handleUpload} />
         </div>
@@ -44,6 +44,7 @@ export default function LibraryPage() {
               onUpdate={(updated) =>
                 setPapers((prev) => prev.map((x) => (x.id === updated.id ? updated : x)))
               }
+              onReindex={() => refresh()}
               onDelete={async (id) => {
                 await deletePaper(id);
                 refresh();

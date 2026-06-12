@@ -7,7 +7,7 @@ describe("PaperUpload", () => {
   it("calls onUpload with selected PDF file", () => {
     const onUpload = vi.fn();
     render(<PaperUpload onUpload={onUpload} />);
-    const input = screen.getByLabelText(/upload/i) as HTMLInputElement;
+    const input = screen.getByLabelText(/上传 PDF/i) as HTMLInputElement;
     const file = new File(["pdf"], "test.pdf", { type: "application/pdf" });
     fireEvent.change(input, { target: { files: [file] } });
     expect(onUpload).toHaveBeenCalledWith(file);

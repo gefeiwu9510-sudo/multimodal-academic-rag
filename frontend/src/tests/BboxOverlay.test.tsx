@@ -3,9 +3,9 @@ import { describe, it, expect } from "vitest";
 import BboxOverlay from "../components/BboxOverlay";
 
 describe("BboxOverlay", () => {
-  it("positions highlight from normalized bbox", () => {
+  it("positions highlight from viewport rect", () => {
     const { container } = render(
-      <BboxOverlay bbox={[0.1, 0.2, 0.5, 0.6]} pageWidth={800} pageHeight={1000} />,
+      <BboxOverlay rect={{ left: 80, top: 200, width: 320, height: 400 }} />,
     );
     const el = container.firstChild as HTMLElement;
     expect(el.style.left).toBe("80px");

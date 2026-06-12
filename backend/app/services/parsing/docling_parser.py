@@ -1,8 +1,7 @@
 from app.services.parsing.base import ParseResult
-from app.services.parsing.stub_parser import StubParser
+from app.services.parsing.docling_backend import parse_with_docling
 
 
 class DoclingParser:
     def parse(self, pdf_path: str) -> ParseResult:
-        # Replace with Docling integration after parser spike.
-        return StubParser().parse(pdf_path)
+        return parse_with_docling(pdf_path)

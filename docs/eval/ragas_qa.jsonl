@@ -1,0 +1,8 @@
+{"id": "rg-01", "arxiv_id": "1706.03762", "query_zh": "Transformer 的核心结构是什么？"}
+{"id": "rg-02", "arxiv_id": "1706.03762", "query_zh": "多头自注意力如何计算？"}
+{"id": "rg-03", "arxiv_id": "1810.04805", "query_zh": "BERT 的预训练任务有哪些？"}
+{"id": "rg-04", "arxiv_id": "2103.00020", "query_zh": "CLIP 如何联合训练图像和文本？"}
+{"id": "rg-05", "arxiv_id": "2010.11929", "query_zh": "ViT 如何将图像表示为 patch 序列？"}
+{"id": "rg-06", "arxiv_id": "1706.03762", "query_zh": "描述 Transformer 整体架构的图是哪一张？"}
+{"id": "rg-07", "arxiv_id": "1810.04805", "query_zh": "BERT-base 层数和隐藏维度是多少？"}
+{"id": "rg-08", "arxiv_id": "2103.00020", "query_zh": "CLIP 在 ImageNet 零样本准确率是多少？"}

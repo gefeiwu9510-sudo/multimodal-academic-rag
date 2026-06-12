@@ -1,10 +1,37 @@
+from collections.abc import AsyncIterator
+
 import httpx
 
 from app.config import settings
+from app.services.llm.streaming import stream_chat_json, stream_chat_text
 
 
 class DeepSeekClient:
     model = settings.deepseek_model
+
+    async def chat_text_stream(self, system: str, user: str) -> AsyncIterator[str]:
+        if not settings.deepseek_api_key:
+            raise ValueError("DEEPSEEK_API_KEY is not configured")
+        async for token in stream_chat_text(
+            url=f"{settings.deepseek_base_url}/chat/completions",
+            api_key=settings.deepseek_api_key,
+            model=self.model,
+            system=system,
+            user=user,
+        ):
+            yield token
+
+    async def chat_json_stream(self, system: str, user: str) -> AsyncIterator[str]:
+        if not settings.deepseek_api_key:
+            raise ValueError("DEEPSEEK_API_KEY is not configured")
+        async for token in stream_chat_json(
+            url=f"{settings.deepseek_base_url}/chat/completions",
+            api_key=settings.deepseek_api_key,
+            model=self.model,
+            system=system,
+            user=user,
+        ):
+            yield token
 
     async def chat_json(self, system: str, user: str) -> str:
         if not settings.deepseek_api_key:

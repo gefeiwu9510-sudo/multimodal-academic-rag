@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>MultiModeRAG 技术文档</title>
+  <link rel="stylesheet" href="handbook-styles.css" />
+</head>
+<body>
+<h1>MultiModeRAG 技术文档</h1>
+<p class="subtitle">多模态学术论文 RAG · 架构 · 流程图 · 逐步 I/O · 评测体系</p>
+<nav class="toc">
+  <strong>目录</strong>
+  <ol>
+    <li><a href="#s1">项目概述与评测基线</a></li>
+    <li><a href="#s2">技术栈与部署架构</a></li>
+    <li><a href="#s3">端到端总流程图</a></li>
+    <li><a href="#s4">PDF 上传与结构化入库</a></li>
+    <li><a href="#s5">RAG 检索与生成管线</a></li>
+    <li><a href="#s6">流式问答与引文溯源</a></li>
+    <li><a href="#s7">前端阅读器与 PDF 高亮</a></li>
+    <li><a href="#s8">数据模型与存储</a></li>
+    <li><a href="#s9">API 与配置参考</a></li>
+    <li><a href="#s10">评测体系与 Ablation</a></li>
+    <li><a href="#s11">核心概念深度解析</a>
+      <ol style="margin-top:4px">
+        <li><a href="#s11-1">RAG 与两阶段检索</a></li>
+        <li><a href="#s11-2">SiliconFlow 平台</a></li>
+        <li><a href="#s11-3">bge-m3 / reranker</a></li>
+        <li><a href="#s11-4">Qdrant 向量库</a></li>
+        <li><a href="#s11-5">CLIP 视觉检索 Ablation</a></li>
+        <li><a href="#s11-6">MinerU / Docling 解析</a></li>
+        <li><a href="#s11-7">Grounded 生成与流式</a></li>
+        <li><a href="#s11-8">RAGAS 评测</a></li>
+      </ol>
+    </li>
+  </ol>
+</nav>
+
+<!-- ========== 1. 概述 ========== -->
+<h2 id="s1">1. 项目概述与评测基线</h2>
+<p>
+  <strong>MultiModeRAG</strong> 是面向研究生论文阅读的个人学术 RAG 系统：上传 PDF → 结构化解析入库 → 跨语言问答 → 引文/图表联动 → 应用内 PDF 阅读器（页码跳转 + bbox 高亮）。
+  设计原则：<strong>准确性优先</strong>、严格引文溯源、表格规范 JSON、图表由检索驱动展示（非 LLM 随意挑选）。
+</p>
+
+<h3>1.1 核心能力</h3>
+<table>
+  <tr><th>能力</th><th>说明</th></tr>
+  <tr><td>论文库</td><td>PDF 上传/删除、解析状态、标题格式化（年-作者-题目）</td></tr>
+  <tr><td>多模态入库</td><td>文本块、表格（JSON + Markdown）、图表（图片 + caption + bbox）</td></tr>
+  <tr><td>RAG 问答</td><td>单篇/全库；召回 Top-25 → 重排 Top-5 → Grounded 生成</td></tr>
+  <tr><td>流式输出</td><td>SSE 纯文本流（降低 TTFT）+ 事后引文抽取</td></tr>
+  <tr><td>阅读器</td><td>pdf.js 渲染；点击引文/缩略图跳转并高亮</td></tr>
+</table>
+
+<h3>1.2 评测基线（8 篇 benchmark，2026-06-06）</h3>
+<table>
+  <tr><th>指标</th><th>结果</th><th>目标</th></tr>
+  <tr><td>跨语言 Recall@25</td><td class="metric-ok">100% (20/20)</td><td>≥ 90%</td></tr>
+  <tr><td>跨语言 Recall@5（解析式）</td><td>95%</td><td>—</td></tr>
+  <tr><td>表格数值 QA（contains）</td><td>50% (5/10)</td><td>≥ 70%</td></tr>
+  <tr><td>图表联动 Hit@5</td><td class="metric-ok">90% (9/10)</td><td>≥ 80%</td></tr>
+  <tr><td>RAGAS / LLM Judge</td><td>faithfulness 62.5%，relevancy 100%</td><td>—</td></tr>
+  <tr><td>解析式 vs CLIP 视觉检索</td><td>@25 均 100%；图表 Hit@5 解析 60% &gt; CLIP 40%</td><td>ablation</td></tr>
+</table>
+
+<!-- ========== 2. 技术栈 ========== -->
+<h2 id="s2">2. 技术栈与部署架构</h2>
+
+<h3>2.1 技术栈分层</h3>
+<table>
+  <tr><th>层</th><th>技术</th><th>用途</th></tr>
+  <tr><td>后端</td><td>FastAPI, SQLAlchemy, SQLite, httpx</td><td>REST API、ORM、异步 HTTP</td></tr>
+  <tr><td>前端</td><td>Vite, React 19, TypeScript, Tailwind, pdf.js, i18next</td><td>SPA、PDF 阅读、双语 UI</td></tr>
+  <tr><td>向量库</td><td>Qdrant v1.12.5（Docker）</td><td>1024 维 cosine 检索</td></tr>
+  <tr><td>Embedding / Rerank</td><td>SiliconFlow — bge-m3, bge-reranker-v2-m3</td><td>稠密向量 + 交叉编码器重排</td></tr>
+  <tr><td>LLM</td><td>DeepSeek-V3（默认）/ Qwen-Max</td><td>生成、引文抽取、评测 Judge</td></tr>
+  <tr><td>解析</td><td>MinerU（默认）/ Docling</td><td>PDF → 文本/表/图/bbox</td></tr>
+  <tr><td>对象存储</td><td>阿里云 OSS 或本地 <code>local_storage</code></td><td>PDF、图表 PNG</td></tr>
+  <tr><td>评测扩展</td><td>RAGAS / LLM Judge、CPU CLIP 页检索</td><td>生成质量 + 检索 ablation</td></tr>
+</table>
+
+<h3>2.2 混合开发拓扑（推荐）</h3>
+<pre>
+┌─────────────┐     ┌──────────────┐     ┌─────────────┐
+│  Frontend   │────▶│  Backend     │────▶│  Qdrant     │
+│  :5173      │     │  :8000       │     │  :6333      │
+│  (npm dev)  │     │  (uvicorn)   │     │  (Docker)   │
+└─────────────┘     └──────┬───────┘     └─────────────┘
+                           │
+                    ┌──────▼───────┐
+                    │ .venv-mineru │
+                    │ MinerU 解析  │
+                    └──────────────┘
+
+外部 API：SiliconFlow（embed/rerank）· DeepSeek / DashScope（LLM）
+</pre>
+<p>启动：<code>.\scripts\dev.ps1</code> · 健康检查：<code>http://localhost:8000/health</code></p>
+
+<!-- ========== 3. 总流程 ========== -->
+<div class="page-break"></div>
+<h2 id="s3">3. 端到端总流程图</h2>
+
+<div class="flow-box">
+<pre>
+[用户] 上传 PDF
+    │
+    ▼
+┌───────────────────────────────────────────────────────────────┐
+│ A. 接入层  POST /api/papers/upload                             │
+│    输入: multipart PDF  输出: {id, status: pending}            │
+│    副作用: OSS/local 存 PDF；SQLite Paper 行；BackgroundTask   │
+└───────────────────────────┬───────────────────────────────────┘
+                            ▼
+┌───────────────────────────────────────────────────────────────┐
+│ B. 索引层  run_indexing(paper_id)                              │
+│    MinerU/Docling → Chunk/Figure → SiliconFlow embed → Qdrant  │
+│    输出: status=ready|partial|failed                           │
+└───────────────────────────┬───────────────────────────────────┘
+                            ▼
+[用户] 在阅读器提问（中文/英文）
+                            ▼
+┌───────────────────────────────────────────────────────────────┐
+│ C. 检索层  retrieve → boost → rerank → figure_link             │
+│    输入: query, paper_id  输出: Top-5 chunks + linked figures  │
+└───────────────────────────┬───────────────────────────────────┘
+                            ▼
+┌───────────────────────────────────────────────────────────────┐
+│ D. 生成层  stream 或 JSON 一次性生成 + 引文 enrich              │
+│    输出: answer, citations[], figure_ids[], figure thumbs      │
+└───────────────────────────┬───────────────────────────────────┘
+                            ▼
+[用户] 点击引文/图表 → PDF 翻页 + bbox 高亮
+</pre>
+</div>
+
+<!-- ========== 4. 入库 ========== -->
+<h2 id="s4">4. PDF 上传与结构化入库（逐步 I/O）</h2>
+
+<h3>步骤 4.1 — 上传 API</h3>
+<table>
+  <tr><th>项</th><th>内容</th></tr>
+  <tr><td>入口</td><td><code>POST /api/papers/upload</code> · <code>papers.py::upload_paper()</code></td></tr>
+  <tr><td><span class="io-tag">输入</span></td><td><code>UploadFile</code>（PDF 二进制）</td></tr>
+  <tr><td><span class="io-tag">输出</span></td><td><code>{id: UUID, status: "pending"}</code></td></tr>
+  <tr><td>存储</td><td><code>papers/{uuid}.pdf</code> → OSS 或 <code>backend/data/local_storage/</code></td></tr>
+  <tr><td>异步</td><td><code>BackgroundTasks.add_task(run_indexing, paper_id)</code></td></tr>
+</table>
+
+<h3>步骤 4.2 — 解析（MinerU / Docling）</h3>
+<table>
+  <tr><th>解析器</th><th>机制</th><th>输出结构</th></tr>
+  <tr>
+    <td><strong>MinerU</strong>（默认）</td>
+    <td>子进程 <code>.venv-mineru/bin/mineru</code>；输出 <code>data/mineru-parse/</code></td>
+    <td><code>ParseResult</code>：chunks, tables, figures, warnings</td>
+  </tr>
+  <tr>
+    <td><strong>Docling</strong></td>
+    <td>进程内 <code>DocumentConverter</code>；更快，bbox 来自 <code>prov</code></td>
+    <td>同上；坐标系 TOPLEFT/BOTTOMLEFT 归一化</td>
+  </tr>
+</table>
+<p><strong>技术细节：</strong></p>
+<ul>
+  <li>文本块：<code>ParsedChunk</code> — section, page_start/end, text, bbox（0–1 归一化）</li>
+  <li>表格：规范 JSON <code>{headers, rows}</code> + <code>table_to_markdown()</code> 供 LLM 阅读</li>
+  <li>表格 embedding：<code>build_table_embedding_text()</code> — label + caption + 列名 + 首行 + markdown</li>
+  <li>图表：<code>ParsedFigure</code> — label, caption, page, bbox, image_bytes → OSS + 缩略图</li>
+  <li>标签提取：<code>extract_mentioned_labels()</code> — Figure N / 图N / Table N / 表N</li>
+</ul>
+
+<h3>步骤 4.3 — 向量化与入库</h3>
+<table>
+  <tr><th>项</th><th>内容</th></tr>
+  <tr><td>函数</td><td><code>worker.py::run_indexing()</code></td></tr>
+  <tr><td><span class="io-tag">输入</span></td><td>paper_id；PDF 字节；解析结果</td></tr>
+  <tr><td>Embedding</td><td><code>embed_texts()</code> → SiliconFlow <code>POST /embeddings</code>，模型 <code>BAAI/bge-m3</code>，1024 维</td></tr>
+  <tr><td>Qdrant</td><td><code>VectorStore.upsert(PointStruct)</code>；payload: chunk_id, paper_id, type</td></tr>
+  <tr><td>SQLite</td><td>chunks（text/table）、figures、parse_stats（含索引耗时/解析器）</td></tr>
+  <tr><td><span class="io-tag">输出</span></td><td><code>status</code>: ready / partial / failed</td></tr>
+</table>
+
+<pre>
+run_indexing 内部顺序：
+  _clear_paper_index → download PDF → get_parser().parse()
+  → 写 Chunk/Figure → embed_texts(embedding_text[])
+  → Qdrant upsert → resolve_parse_status → (MinerU) 清理 mineru-parse 中间目录
+</pre>
+
+<!-- ========== 5. RAG ========== -->
+<div class="page-break"></div>
+<h2 id="s5">5. RAG 检索与生成管线</h2>
+
+<h3>步骤 5.1 — 向量召回</h3>
+<table>
+  <tr><th>项</th><th>内容</th></tr>
+  <tr><td>函数</td><td><code>retriever.py::retrieve_chunks(query, paper_id?)</code></td></tr>
+  <tr><td><span class="io-tag">输入</span></td><td>用户 query（可中文）；可选 paper_id 过滤</td></tr>
+  <tr><td>过程</td><td>query → bge-m3 向量 → Qdrant <code>query_points</code> Top-25 → SQLite 回填 chunk 全文</td></tr>
+  <tr><td><span class="io-tag">输出</span></td><td><code>list[dict]</code>：id, text, type, page_start, section, mentioned_labels, structured, score</td></tr>
+</table>
+
+<h3>步骤 5.2 — 检索加权（P1/P4 优化）</h3>
+<table>
+  <tr><th>函数</th><th>策略</th></tr>
+  <tr><td><code>retrieval_boost.boost_candidates()</code></td><td>表格 query 对 type=table +0.35；词面重叠；section（Methods/Results）boost</td></tr>
+  <tr><td><code>ensure_table_in_top()</code></td><td>数值类问题在 rerank 后保留至少 1 个 table chunk 槽位</td></tr>
+</table>
+
+<h3>步骤 5.3 — 交叉编码器重排</h3>
+<table>
+  <tr><th>项</th><th>内容</th></tr>
+  <tr><td>函数</td><td><code>reranker.py::rerank(query, documents, top_k=5)</code></td></tr>
+  <tr><td>API</td><td>SiliconFlow <code>POST /rerank</code>，模型 <code>BAAI/bge-reranker-v2-m3</code></td></tr>
+  <tr><td><span class="io-tag">输出</span></td><td>Top-5 精排 chunks（进入 LLM context）</td></tr>
+</table>
+
+<h3>步骤 5.4 — 图表关联（非 LLM 挑选）</h3>
+<table>
+  <tr><th>项</th><th>内容</th></tr>
+  <tr><td>函数</td><td><code>figure_linker.py::link_figures(chunks, figures, query)</code></td></tr>
+  <tr><td>规则</td><td>chunk/query 中显式 Figure N；caption 主题词匹配；禁止仅按页码匹配</td></tr>
+  <tr><td><span class="io-tag">输出</span></td><td>最多 5 个 Figure 对象 → 缩略图 URL + bbox</td></tr>
+</table>
+
+<pre>
+pipeline._prepare_rag_retrieval():
+  retrieve_chunks → boost_candidates → rerank → ensure_table_in_top
+  → 返回 ranked[], paper_title
+
+pipeline._attach_figures():
+  link_figures(ranked, figures, query) → figure_ids[]
+</pre>
+
+<!-- ========== 6. 生成 ========== -->
+<h2 id="s6">6. 流式问答与引文溯源</h2>
+
+<h3>6.1 非流式（JSON 一次生成）</h3>
+<table>
+  <tr><th>项</th><th>内容</th></tr>
+  <tr><td>API</td><td><code>POST /api/papers/{id}/chat</code> · <code>run_rag()</code></td></tr>
+  <tr><td>LLM</td><td><code>chat_json()</code> + <code>response_format: json_object</code></td></tr>
+  <tr><td><span class="io-tag">输出</span></td><td><code>AnswerJSON</code>：answer, citations[], figure_ids[]</td></tr>
+</table>
+
+<h3>6.2 流式（降低 TTFT）</h3>
+<table>
+  <tr><th>阶段</th><th>行为</th><th>技术点</th></tr>
+  <tr><td>1</td><td>SSE <code>phase: generating</code></td><td>检索完成后立即开始</td></tr>
+  <tr><td>2</td><td><code>stream_answer_text()</code> 纯文本 token</td><td>无 JSON 外壳，首字延时最低</td></tr>
+  <tr><td>3</td><td><code>generate_citations_only()</code></td><td>独立 JSON LLM 调用，从 answer + context 抽引文</td></tr>
+  <tr><td>4</td><td><code>_finalize_rag()</code> + <code>enrich_citation()</code></td><td>补全 page、bbox、figure 信息</td></tr>
+  <tr><td>5</td><td>SSE <code>type: done</code></td><td>answer + citations + figures 缩略图</td></tr>
+</table>
+
+<h3>6.3 引文 enrich 与防幻觉</h3>
+<ul>
+  <li>Prompt 要求：引文 ref_id 必须来自 context；数值答案必须引用 table chunk</li>
+  <li><code>enrich_citation()</code>：text 引文用段落 bbox；figure 引文用 figure bbox</li>
+  <li><code>is_usable_highlight_bbox()</code>：拒绝全页 bbox（area ≥ 0.92）</li>
+  <li>无有效 bbox 时不做 fallback 全页高亮（避免误导）</li>
+</ul>
+
+<!-- ========== 7. 前端 ========== -->
+<div class="page-break"></div>
+<h2 id="s7">7. 前端阅读器与 PDF 高亮</h2>
+
+<pre>
+ReaderPage
+  ├─ PdfViewer(url=/api/papers/{id}/pdf, navTarget)
+  │     pdf.js scale=1.5 → canvas
+  │     bboxToViewportRect() → convertToViewportRectangle (坐标翻转)
+  │     BboxOverlay (outline 高亮)
+  └─ ChatPanel(paperId, onNavigate)
+        paperChatStream() → SSE token 累积
+        CitationLink → resolveCitationNav() → onNavigate(page, bbox)
+        FigurePanel → 缩略图点击 → onNavigate(page, bbox)
+</pre>
+
+<table>
+  <tr><th>步骤</th><th>输入</th><th>输出</th></tr>
+  <tr><td>用户点击引文</td><td>Citation {ref_id, page, type, label, bbox?}</td><td>NavTarget {page, bbox, seq}</td></tr>
+  <tr><td>normalizeBbox</td><td>归一化 [x0,y0,x1,y1]</td><td>过滤全页框；修正逆序坐标</td></tr>
+  <tr><td>pdf.js 视口映射</td><td>bbox + PageViewport</td><td>像素级 left/top/width/height</td></tr>
+</table>
+
+<!-- ========== 8. 数据模型 ========== -->
+<h2 id="s8">8. 数据模型与存储</h2>
+
+<h3>8.1 SQLite 核心表</h3>
+<table>
+  <tr><th>表</th><th>关键字段</th></tr>
+  <tr><td>papers</td><td>id, title, oss_pdf_key, status, parse_stats, tags</td></tr>
+  <tr><td>chunks</td><td>id, paper_id, type(text|table), page_start/end, text, structured, embedding_text, mentioned_labels</td></tr>
+  <tr><td>figures</td><td>id, paper_id, label, caption, page, bbox, oss_image_key, oss_thumb_key</td></tr>
+  <tr><td>chat_sessions / messages</td><td>role, content, citations, figure_ids, retrieval_snapshot</td></tr>
+  <tr><td>settings</td><td>llm_provider, parser</td></tr>
+</table>
+
+<h3>8.2 Qdrant</h3>
+<p>Collection <code>paper_chunks</code>，cosine，1024 维。Payload 仅存 chunk_id / paper_id / type；全文在 SQLite。</p>
+
+<h3>8.3 表格 structured 示例</h3>
+<pre>{
+  "label": "Table 3",
+  "caption": "Model sizes",
+  "page": 8,
+  "bbox": [0.1, 0.2, 0.9, 0.5],
+  "headers": [["Model", "Layers", "d_model"]],
+  "rows": [["Base", "6", "512"], ["Big", "24", "1024"]]
+}</pre>
+
+<!-- ========== 9. API ========== -->
+<h2 id="s9">9. API 与配置参考</h2>
+
+<table>
+  <tr><th>方法</th><th>路径</th><th>说明</th></tr>
+  <tr><td>POST</td><td>/api/papers/upload</td><td>上传 PDF</td></tr>
+  <tr><td>GET</td><td>/api/papers</td><td>论文列表</td></tr>
+  <tr><td>GET</td><td>/api/papers/{id}/pdf</td><td>PDF 二进制</td></tr>
+  <tr><td>POST</td><td>/api/papers/{id}/reindex</td><td>重新索引</td></tr>
+  <tr><td>POST</td><td>/api/papers/{id}/chat/stream</td><td>SSE 流式问答</td></tr>
+  <tr><td>GET/DELETE</td><td>/api/papers/{id}/chat/history</td><td>会话历史</td></tr>
+  <tr><td>POST</td><td>/api/library/chat</td><td>全库问答（非流式）</td></tr>
+  <tr><td>PATCH</td><td>/api/settings/llm</td><td>deepseek | dashscope</td></tr>
+  <tr><td>PATCH</td><td>/api/settings/parser</td><td>mineru | docling</td></tr>
+</table>
+
+<h3>关键环境变量</h3>
+<table>
+  <tr><th>变量</th><th>用途</th></tr>
+  <tr><td>SILICONFLOW_API_KEY</td><td>Embedding + Rerank（必填）</td></tr>
+  <tr><td>DEEPSEEK_API_KEY</td><td>默认 LLM</td></tr>
+  <tr><td>QDRANT_URL</td><td>http://localhost:6333</td></tr>
+  <tr><td>PARSER</td><td>mineru（默认）/ docling</td></tr>
+  <tr><td>OSS_*</td><td>未配置则用 local_storage</td></tr>
+</table>
+
+<!-- ========== 10. 评测 ========== -->
+<div class="page-break"></div>
+<h2 id="s10">10. 评测体系与 Ablation</h2>
+
+<table>
+  <tr><th>Suite</th><th>命令</th><th>指标</th></tr>
+  <tr><td>retrieval</td><td><code>--suite retrieval</code></td><td>跨语言 keyword Recall@25</td></tr>
+  <tr><td>table-qa</td><td><code>--suite table-qa</code></td><td>答案 contains 预期数值</td></tr>
+  <tr><td>figure-linkage</td><td><code>--suite figure-linkage</code></td><td>图表 label Hit@5</td></tr>
+  <tr><td>ragas</td><td><code>--suite ragas</code></td><td>faithfulness / answer_relevancy</td></tr>
+  <tr><td>retrieval-ablation</td><td><code>--suite retrieval-ablation</code></td><td>解析式 bge-m3 vs CLIP 页检索</td></tr>
+  <tr><td>llm-comparison</td><td><code>--suite llm-comparison</code></td><td>DeepSeek vs Qwen-Max</td></tr>
+</table>
+
+<h3>解析式 vs 视觉检索（CLIP Ablation）</h3>
+<pre>
+Route A（解析式）: query → bge-m3 chunk 召回 → rerank → Top-K chunk 文本
+Route B（视觉式）: query → CLIP text encoder → 页向量 Top-K → 该页 chunks/figures
+
+结论（2026-06-06）:
+  · Recall@25: 两路线均为 100%
+  · Recall@5:  解析 95% > 视觉 90%
+  · Figure Hit@5: 解析 60% > 视觉 40%（优化后生产链路 90%）
+  · 学术论文场景：解析分块 + 稠密检索更适合表格数值与精细引文
+</pre>
+<p>完整概念说明见 <a href="#s11-5">§11.5 CLIP 视觉检索 Ablation</a>。</p>
+
+<!-- ========== 11. 概念深度解析 ========== -->
+<div class="page-break"></div>
+<h2 id="s11">11. 核心概念深度解析</h2>
+<p>本节面向需要「讲清楚原理」的场景（技术评审、文档归档、架构讨论）。每个概念均说明：<strong>它是什么 → 在本项目怎么用 → 为什么这样选</strong>。</p>
+
+<h3 id="s11-1">11.1 RAG 与两阶段检索（Recall → Rerank）</h3>
+
+<div class="concept-box">
+  <h4>概念：检索增强生成（RAG）</h4>
+  <p>RAG 在 LLM 生成前，先从外部知识库检索与问题相关的片段，拼进 Prompt 的 <code>context</code>，让模型「带着材料答题」，而不是靠参数记忆。学术论文场景下，知识库即用户上传的 PDF 解析结果（文本块、表格 JSON、图表元数据）。</p>
+  <p><strong>本项目 RAG 链路：</strong>Query → 向量召回 Top-25 → 规则 boost → 交叉编码器重排 Top-5 → 拼 context → LLM 生成 answer + citations。</p>
+</div>
+
+<div class="concept-box">
+  <h4>为什么分「召回」和「精排」两阶段？</h4>
+  <table>
+    <tr><th>阶段</th><th>模型类型</th><th>速度</th><th>精度</th><th>本项目配置</th></tr>
+    <tr>
+      <td><strong>召回（Recall）</strong></td>
+      <td>双塔 Bi-Encoder（bge-m3）</td>
+      <td>快：query/doc 向量可预计算，Qdrant ANN 毫秒级</td>
+      <td>粗：语义相近但细粒度区分弱</td>
+      <td>Top-25</td>
+    </tr>
+    <tr>
+      <td><strong>精排（Rerank）</strong></td>
+      <td>交叉编码器 Cross-Encoder（bge-reranker-v2-m3）</td>
+      <td>慢：每对 (query, doc) 联合编码，25 条约 1–2s</td>
+      <td>细：能判断「这段是否真的回答问题」</td>
+      <td>Top-5 进入 LLM</td>
+    </tr>
+  </table>
+  <p>若只用召回 Top-5，跨语言场景下容易漏掉「中文问法 ↔ 英文术语」的长尾命中；若 25 条全送 LLM，噪声大且 token 成本高。两阶段是工业 RAG 的标准折中。</p>
+</div>
+
+<pre>
+用户问：「Transformer 的位置编码是怎么做的？」
+  │
+  ├─ 召回：bge-m3 在 8 篇论文数千 chunk 中找语义最接近的 25 段（含 "positional encoding" 段落）
+  ├─ boost：若 query 含「表」「参数」等，table chunk 加分；Methods/Results section 加分
+  ├─ 精排：reranker 对 25 段重新打分，取最相关的 5 段
+  └─ 生成：5 段 + 系统指令 → DeepSeek 流式输出，再抽引文 ref_id
+</pre>
+
+<h3 id="s11-2">11.2 SiliconFlow 平台</h3>
+
+<div class="concept-box">
+  <h4>概念：SiliconFlow 是什么？</h4>
+  <p><strong>SiliconFlow（硅基流动）</strong>是国内 AI 模型托管与推理 API 平台（<code>https://api.siliconflow.cn/v1</code>），提供 OpenAI 兼容的 HTTP 接口，可按 token 调用开源/商用模型，无需自建 GPU 推理集群。</p>
+  <p>本项目<strong>不自己部署</strong> embedding 和 rerank 模型，而是通过 SiliconFlow 远程调用，降低个人项目的运维成本。</p>
+</div>
+
+<table>
+  <tr><th>能力</th><th>API 端点</th><th>本项目模型</th><th>代码位置</th></tr>
+  <tr>
+    <td>文本向量化</td>
+    <td><code>POST /v1/embeddings</code></td>
+    <td><code>BAAI/bge-m3</code></td>
+    <td><code>embedding/siliconflow.py::embed_texts()</code></td>
+  </tr>
+  <tr>
+    <td>重排序</td>
+    <td><code>POST /v1/rerank</code></td>
+    <td><code>BAAI/bge-reranker-v2-m3</code></td>
+    <td><code>rag/reranker.py::rerank()</code></td>
+  </tr>
+</table>
+
+<h4>Embedding 请求/响应（入库与检索共用）</h4>
+<pre>
+# 请求
+POST https://api.siliconflow.cn/v1/embeddings
+Authorization: Bearer $SILICONFLOW_API_KEY
+{
+  "model": "BAAI/bge-m3",
+  "input": ["段落文本...", "Table 3: Model sizes..."]   // 批量，索引时一次多篇 chunk
+}
+
+# 响应
+{ "data": [ { "embedding": [0.012, -0.034, ...] }, ... ] }   // 每条 1024 维 float
+</pre>
+
+<h4>Rerank 请求/响应（仅问答时）</h4>
+<pre>
+POST https://api.siliconflow.cn/v1/rerank
+{
+  "model": "BAAI/bge-reranker-v2-m3",
+  "query": "表 3 里 Base 模型有多少层？",
+  "documents": ["chunk1 全文", "chunk2 全文", ...],   // 召回的 25 条 text
+  "top_n": 5
+}
+# 响应 results[].index 指向原 documents 下标，按相关性降序
+</pre>
+
+<p><strong>调用时机：</strong>索引阶段对全部 <code>embedding_text</code> 批量 embed（每篇论文数十次 API 调用）；问答阶段对 query embed 一次 + rerank 一次。LLM（DeepSeek/Qwen）走独立 API，不经 SiliconFlow。</p>
+
+<h3 id="s11-3">11.3 bge-m3 与 bge-reranker-v2-m3</h3>
+
+<div class="concept-box">
+  <h4>bge-m3（BAAI General Embedding m3）</h4>
+  <p>北京智源研究院（BAAI）发布的多语言稠密向量模型，单模型同时支持<strong>稠密检索、稀疏检索、多向量（ColBERT 式）</strong>，本项目仅用其<strong>1024 维稠密向量 + cosine 相似度</strong>。</p>
+  <ul>
+    <li><strong>多语言：</strong>中英文共享向量空间，使「中文 query → 英文论文段落」召回成为可能（评测 Recall@25=100% 的核心原因）</li>
+    <li><strong>输入：</strong>最长 8192 token；本项目 chunk 为段落/表格级，远小于上限</li>
+    <li><strong>与 OpenAI embedding 对比：</strong>bge-m3 开源、可自托管、中文/学术语料表现更好，且 SiliconFlow 定价更低</li>
+  </ul>
+</div>
+
+<div class="concept-box">
+  <h4>bge-reranker-v2-m3（交叉编码器重排）</h4>
+  <p>与 bge-m3 配套的 rerank 模型。将 query 与 document <strong>拼接后一起过 Transformer</strong>，输出单一相关性分数（0–1），比双塔 cosine 更准，但无法预计算 doc 侧向量。</p>
+  <p>典型提升：召回 Top-25 中前 5 与后 5 的语义分可能接近，rerank 后「真正含答案的段落」排到前面，直接决定 LLM 能否看到关键 context。</p>
+</div>
+
+<table>
+  <tr><th>对比项</th><th>Bi-Encoder（bge-m3）</th><th>Cross-Encoder（reranker）</th></tr>
+  <tr><td>编码方式</td><td>query、doc 各自独立编码</td><td>query+doc 联合 attention</td></tr>
+  <tr><td>相似度计算</td><td>cosine(vec_q, vec_d)</td><td>模型直接输出 score</td></tr>
+  <tr><td>索引时</td><td>doc 向量写入 Qdrant</td><td>不预计算</td></tr>
+  <tr><td>查询时</td><td>ANN 检索全库</td><td>仅对 Top-25 精排</td></tr>
+</table>
+
+<h3 id="s11-4">11.4 Qdrant 向量数据库</h3>
+
+<div class="concept-box">
+  <h4>概念：Qdrant 是什么？</h4>
+  <p><strong>Qdrant</strong>是开源向量搜索引擎（Rust 实现），专为高维 embedding 的近似最近邻（ANN）检索设计。支持 payload 过滤、多 collection、REST/gRPC API。本项目用 Docker 跑单节点 <code>qdrant/qdrant:v1.12.5</code>，数据持久化到 volume。</p>
+</div>
+
+<h4>本项目数据布局</h4>
+<table>
+  <tr><th>项</th><th>值</th><th>说明</th></tr>
+  <tr><td>Collection</td><td><code>paper_chunks</code></td><td>所有论文 chunk 共用一个 collection</td></tr>
+  <tr><td>向量维度</td><td>1024</td><td>与 bge-m3 输出一致</td></tr>
+  <tr><td>距离度量</td><td>Cosine</td><td>向量 L2 归一化后等价于点积</td></tr>
+  <tr><td>Point ID</td><td>chunk UUID</td><td>与 SQLite <code>chunks.id</code> 一致</td></tr>
+  <tr><td>Payload</td><td><code>chunk_id, paper_id, type</code></td><td><strong>不存全文</strong>，仅用于过滤与回表</td></tr>
+  <tr><td>全文存储</td><td>SQLite</td><td>检索命中后按 chunk_id 回表取 text/structured</td></tr>
+</table>
+
+<h4>关键操作（<code>vector/qdrant.py</code>）</h4>
+<pre>
+ensure_collection()     # 首次 upsert 时自动创建，VectorParams(size=1024, COSINE)
+upsert(PointStruct)     # 索引：每个 chunk 一条 point，vector + payload
+query_points(vector)    # 检索：limit=25，可选 Filter(paper_id=xxx) 单篇模式
+delete_by_paper()       # 重索引前清空该论文所有向量
+</pre>
+
+<div class="concept-box">
+  <h4>为什么向量在 Qdrant、全文在 SQLite？</h4>
+  <p><strong>职责分离：</strong>Qdrant 擅长高维 ANN + payload 过滤；SQLite 擅长结构化查询、事务、与 Paper/Figure 表 JOIN。Payload 只存过滤字段，避免 Qdrant 存大段 text 导致内存膨胀和更新复杂。</p>
+  <p><strong>单用户规模：</strong>8 篇 benchmark 约数千 points，Qdrant 单机绰绰有余；若扩展到万篇论文，可考虑按 collection 分片或提高 <code>ef_construct</code> 等 HNSW 参数。</p>
+</div>
+
+<h4>检索时序</h4>
+<pre>
+retrieve_chunks(query, paper_id?):
+  1. embed_texts([query])           → 1024 维 query 向量（SiliconFlow）
+  2. VectorStore().search(vec, 25)  → Qdrant 返回 25 个 ScoredPoint（含 score、payload）
+  3. chunk_ids = [payload.chunk_id]
+  4. SQLite SELECT ... WHERE id IN (...)  → 回填 text、section、structured 等
+  5. 按 Qdrant 返回顺序组装 documents[]（保留 score 供 boost 使用）
+</pre>
+
+<h3 id="s11-5">11.5 CLIP 视觉检索与 Ablation 实验</h3>
+
+<div class="concept-box">
+  <h4>概念：CLIP 是什么？</h4>
+  <p><strong>CLIP（Contrastive Language-Image Pre-training）</strong>是 OpenAI 提出的图文对比学习模型：图像编码器与文本编码器映射到<strong>同一向量空间</strong>，使「图片」与「描述它的文字」向量相近。典型用途：文搜图、图搜文、零样本分类。</p>
+  <p>本项目使用 <code>openai/clip-vit-base-patch32</code>（ViT-B/32），在<strong>本地 CPU</strong> 推理，<strong>不进入生产问答链路</strong>，仅用于与解析式检索的对照实验（ablation）。</p>
+</div>
+
+<h4>Ablation 要回答的问题</h4>
+<p>「如果不做 PDF 结构化解析，直接把每页渲染成图片，用 CLIP 做文搜页，效果会怎样？」这对应业界 <strong>ColPali / 视觉 RAG</strong> 路线的简化版，帮助论证 v1 选择「解析式 RAG」的合理性。</p>
+
+<table>
+  <tr><th>路线</th><th>索引单位</th><th>检索方式</th><th>命中后如何评估</th></tr>
+  <tr>
+    <td><strong>Route A 解析式</strong>（生产）</td>
+    <td>段落/表格 chunk</td>
+    <td>query → bge-m3 → Qdrant Top-K chunk</td>
+    <td>chunk 文本是否含英文关键词</td>
+  </tr>
+  <tr>
+    <td><strong>Route B 视觉式</strong>（实验）</td>
+    <td>PDF 每页一张图</td>
+    <td>query → CLIP text encoder → 与页面向量比 Top-K 页</td>
+    <td>该页上所有 chunk 文本 / 该页 figure labels</td>
+  </tr>
+</table>
+
+<h4>视觉索引构建流程（<code>scripts/index_clip_pages.py</code>）</h4>
+<pre>
+对每篇 benchmark 论文：
+  1. 从 OSS/local 下载 PDF 字节
+  2. pypdfium2 按页渲染为 PIL 图像（scale=1.5，平衡清晰度与速度）
+  3. encode_image(pil) → CLIP image encoder → L2 归一化 512 维向量
+  4. 保存到 backend/data/clip_index/{paper_id}.json
+     { "model": "openai/clip-vit-base-patch32", "pages": [{page, vector}, ...] }
+</pre>
+
+<h4>视觉检索流程（<code>clip_retriever.py</code>）</h4>
+<pre>
+search_pages(paper_id, query, top_k):
+  1. load_page_index(paper_id)           // 读本地 JSON，非 Qdrant
+  2. encode_text(query)                  // CLIP text encoder → 512 维
+  3. 与每页 vector 算 cosine，取 Top-K 页码
+  4. chunks_on_pages() / figure_labels_on_pages()  // 展开为该页所有 chunk/图表
+</pre>
+
+<h4>实验结果与解读（2026-06-06，8 篇论文）</h4>
+<table>
+  <tr><th>任务</th><th>解析式</th><th>CLIP 视觉</th><th>解读</th></tr>
+  <tr>
+    <td>跨语言 Recall@25</td>
+    <td class="metric-ok">100%</td>
+    <td class="metric-ok">100%</td>
+    <td>两种路线在「宽松 K」下都能命中含关键词的页面/段落</td>
+  </tr>
+  <tr>
+    <td>跨语言 Recall@5</td>
+    <td>95%</td>
+    <td>90%</td>
+    <td>chunk 级语义检索比页级更精准，少 5% 噪声页</td>
+  </tr>
+  <tr>
+    <td>图表联动 Hit@5</td>
+    <td>60% → 生产优化后 90%</td>
+    <td>40%</td>
+    <td>CLIP 只知道「这页像问的那样」，不知道「Figure 3」标签；解析式有 label/caption/bbox</td>
+  </tr>
+</table>
+
+<div class="concept-box">
+  <h4>为什么视觉路线在图表任务上更弱？</h4>
+  <ul>
+    <li><strong>粒度：</strong>一页常含多图多表，页级向量是整页视觉的「平均语义」，无法区分 Figure 2 vs Figure 5</li>
+    <li><strong>标签：</strong>用户问「图 3 的架构」需要精确 label 匹配；CLIP 文搜页没有显式 Figure 编号信号</li>
+    <li><strong>表格数值：</strong>CLIP 对单元格内数字几乎不可读；解析式表格有 JSON headers/rows 可直接进 context</li>
+    <li><strong>引文溯源：</strong>生产链路需要 chunk 级 ref_id + bbox；页级命中无法直接对应段落引文</li>
+  </ul>
+  <p><strong>结论：</strong>视觉检索可作为 v2「召回增强」（如 ColPali 页级预筛 + 解析 chunk 精检）的候选，但不宜替代结构化解析主路径。</p>
+</div>
+
+<h3 id="s11-6">11.6 MinerU / Docling 结构化解析</h3>
+
+<div class="concept-box">
+  <h4>概念：为什么 PDF 解析是 RAG 的地基？</h4>
+  <p>PDF 是视觉排版格式，不是结构化文本。直接抽文本会丢失表格结构、图表位置、阅读顺序。学术论文 RAG 的「准确性优先」原则要求：先<strong>理解版式</strong>，再<strong>分块入库</strong>，否则后续向量检索与引文高亮都无法落地。</p>
+</div>
+
+<table>
+  <tr><th>解析器</th><th>类型</th><th>优势</th><th>劣势</th><th>本项目角色</th></tr>
+  <tr>
+    <td><strong>MinerU</strong></td>
+    <td>子进程 CLI（<code>.venv-mineru</code>）</td>
+    <td>学术 PDF 版式还原好；表格/图/公式检测强</td>
+    <td>慢（分钟级/篇）；占磁盘（中间产物）</td>
+    <td><strong>默认</strong>，准确性优先</td>
+  </tr>
+  <tr>
+    <td><strong>Docling</strong></td>
+    <td>进程内 Python API</td>
+    <td>快；集成简单</td>
+    <td>复杂双栏/表格 bbox 偶发偏差</td>
+    <td>可选，开发调试</td>
+  </tr>
+</table>
+
+<h4>统一输出：<code>ParseResult</code></h4>
+<ul>
+  <li><code>ParsedChunk</code>：section 标题、page_start/end、正文 text、bbox（0–1 归一化，相对页宽高）</li>
+  <li><code>ParsedTable</code> → 存为 <code>type=table</code> chunk，<code>structured={headers, rows, label, caption, bbox}</code></li>
+  <li><code>ParsedFigure</code>：label（Figure 3）、caption、page、bbox、image_bytes → 上传 OSS + 生成缩略图</li>
+  <li><code>mentioned_labels</code>：从 chunk 正文正则提取 Figure N / Table N / 图N / 表N，供 figure_linker 使用</li>
+</ul>
+
+<h4>表格的特殊处理</h4>
+<p>表格在 SQLite 存两份表示：</p>
+<ol>
+  <li><strong>canonical JSON</strong>（<code>structured</code>）：程序可读、评测可校验、引文可绑定</li>
+  <li><strong>Markdown</strong>（<code>text</code> 字段）：供 LLM 阅读，由 <code>table_to_markdown()</code> 生成</li>
+  <li><strong>embedding_text</strong>：由 <code>build_table_embedding_text()</code> 拼接 label + caption + 列名 + 首行 + markdown，提升「中文问表格」时的召回率</li>
+</ol>
+
+<h3 id="s11-7">11.7 Grounded 生成与流式 TTFT</h3>
+
+<div class="concept-box">
+  <h4>概念：Grounded / 有据生成</h4>
+  <p>要求 LLM 答案中的事实必须能对应到 context 中的 ref_id（chunk 或 figure），并在 UI 可点击跳转到 PDF 具体位置。与「开放式聊天」不同，学术 RAG 的核心验收标准是<strong>可溯源</strong>，而非文采。</p>
+</div>
+
+<table>
+  <tr><th>模式</th><th>API</th><th>LLM 输出格式</th><th>适用</th></tr>
+  <tr>
+    <td>非流式</td>
+    <td><code>POST .../chat</code></td>
+    <td>一次 <code>json_object</code>：answer + citations[]</td>
+    <td>全库问答、简单集成</td>
+  </tr>
+  <tr>
+    <td>流式</td>
+    <td><code>POST .../chat/stream</code></td>
+    <td>SSE 纯文本 answer → 事后 <code>generate_citations_only()</code></td>
+    <td>阅读器默认，低 TTFT</td>
+  </tr>
+</table>
+
+<p><strong>TTFT（Time To First Token）：</strong>用户从点击发送到看见第一个字的延迟。旧方案流式 JSON 时，模型需先输出 <code>{"answer":"</code> 等结构字符，首字延迟高。现方案先流式 prose，答案展示后再异步抽引文，感知延迟显著降低。</p>
+
+<p><strong>LLM 提供商：</strong>DeepSeek-V3（<code>deepseek-chat</code>，默认）与 Qwen-Max（DashScope 兼容接口）可切换，均走 OpenAI 兼容 <code>/chat/completions</code>，与 SiliconFlow 无关。</p>
+
+<h3 id="s11-8">11.8 RAGAS 与 LLM Judge 评测</h3>
+
+<div class="concept-box">
+  <h4>概念：RAGAS 是什么？</h4>
+  <p><strong>RAGAS（Retrieval Augmented Generation Assessment）</strong>是 RAG 专用评测框架，用 LLM 作 Judge 自动打分，常见指标：</p>
+  <ul>
+    <li><strong>faithfulness：</strong>答案是否可由检索 context 推出（防幻觉）</li>
+    <li><strong>answer_relevancy：</strong>答案是否切题</li>
+    <li><strong>context_precision / recall：</strong>检索质量（本项目用自定义 keyword/Hit@K 替代部分）</li>
+  </ul>
+  <p>因 Python 3.14 下 <code>ragas</code> 包安装失败，本项目实现<strong> LLM Judge 回退</strong>（<code>eval/ragas_runner.py</code>）：用 DeepSeek 按 rubric 打 0–1 分，语义与 RAGAS 对齐。</p>
+</div>
+
+<table>
+  <tr><th>指标</th><th>本项目结果</th><th>含义</th></tr>
+  <tr><td>faithfulness</td><td>62.5%</td><td>约 1/3 答案存在「超出 context 的概括/推断」</td></tr>
+  <tr><td>answer_relevancy</td><td>100%</td><td>答非所问少，主要短板在 grounded 程度</td></tr>
+</table>
+
+<p>完整评测套件见 <a href="#s10">§10</a>；运行 <code>python scripts/run_eval.py --suite all</code> 一次产出 retrieval / table-qa / figure-linkage / ragas / retrieval-ablation 全部报告。</p>
+
+
+<hr/>
+<p style="color:#64748b;font-size:9pt;text-align:center">MultiModeRAG 技术文档 · 2026-06-06</p>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{"id": "fl-01", "arxiv_id": "1706.03762", "query_zh": "描述 Transformer 整体架构的图是哪一张？", "expected_figure_labels": ["Figure 1"]}
+{"id": "fl-02", "arxiv_id": "1706.03762", "query_zh": "多头注意力结构在哪个图里？", "expected_figure_labels": ["Figure 2"]}
+{"id": "fl-03", "arxiv_id": "1810.04805", "query_zh": "BERT 输入表示的示意图", "expected_figure_labels": ["Figure 1"]}
+{"id": "fl-04", "arxiv_id": "2103.00020", "query_zh": "CLIP 对比学习框架示意图", "expected_figure_labels": ["Figure 1"]}
+{"id": "fl-05", "arxiv_id": "2010.11929", "query_zh": "ViT 将图像切分为 patch 的示意图", "expected_figure_labels": ["Figure 1"]}
+{"id": "fl-06", "arxiv_id": "1312.6114", "query_zh": "VAE 图模型结构图", "expected_figure_labels": ["Figure 1"]}
+{"id": "fl-07", "arxiv_id": "1606.05328", "query_zh": "残差块结构示意图", "expected_figure_labels": ["Figure 2", "Figure 3"]}
+{"id": "fl-08", "arxiv_id": "1409.0473", "query_zh": "对齐热力图或注意力可视化", "expected_figure_labels": ["Figure 3", "Figure 4"]}
+{"id": "fl-09", "arxiv_id": "2005.14165", "query_zh": "模型规模与性能关系的图", "expected_figure_labels": ["Figure 3"]}
+{"id": "fl-10", "arxiv_id": "2103.00020", "query_zh": "零样本 ImageNet 性能随模型规模变化的图", "expected_figure_labels": ["Figure 5", "Figure 6"]}

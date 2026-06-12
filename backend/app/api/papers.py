@@ -7,8 +7,10 @@ from sqlalchemy.orm import Session
 from app.db.models import Paper, ParseStatus
 from app.db.session import get_db
 from app.schemas.paper import PaperResponse, TagRequest
+from app.services.ingestion.timing import estimate_indexing_seconds
 from app.services.ingestion.worker import run_indexing
-from app.services.storage.oss import OSSStorage
+from app.services.settings.store import get_parser_mode
+from app.services.storage.factory import get_storage
 from app.services.vector.qdrant import VectorStore
 
 router = APIRouter(prefix="/api/papers", tags=["papers"])
@@ -26,7 +28,7 @@ async def upload_paper(
     content = await file.read()
     paper_id = str(uuid.uuid4())
     oss_key = f"papers/{paper_id}.pdf"
-    storage = OSSStorage()
+    storage = get_storage()
     storage.upload_bytes(content, oss_key, "application/pdf")
 
     paper = Paper(
@@ -34,6 +36,12 @@ async def upload_paper(
         title=file.filename or "Untitled",
         oss_pdf_key=oss_key,
         status=ParseStatus.PENDING,
+        parse_stats={
+            "indexing_estimated_sec": estimate_indexing_seconds(
+                len(content), get_parser_mode()
+            ),
+            "indexing_parser": get_parser_mode(),
+        },
     )
     db.add(paper)
     db.commit()
@@ -44,6 +52,21 @@ async def upload_paper(
 @router.get("", response_model=list[PaperResponse])
 def list_papers(db: Session = Depends(get_db)):
     return db.query(Paper).order_by(Paper.created_at.desc()).all()
+
+
+@router.post("/{paper_id}/reindex", status_code=202)
+def reindex_paper(
+    paper_id: str,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
+    paper = db.query(Paper).filter_by(id=paper_id).first()
+    if not paper:
+        raise HTTPException(status_code=404, detail="Paper not found")
+    paper.status = ParseStatus.PENDING
+    db.commit()
+    background_tasks.add_task(run_indexing, paper_id)
+    return {"id": paper_id, "status": "pending"}
 
 
 @router.get("/{paper_id}", response_model=PaperResponse)
@@ -59,7 +82,7 @@ def get_paper_pdf(paper_id: str, db: Session = Depends(get_db)):
     paper = db.query(Paper).filter_by(id=paper_id).first()
     if not paper:
         raise HTTPException(status_code=404, detail="Paper not found")
-    storage = OSSStorage()
+    storage = get_storage()
     pdf_bytes = storage.download_bytes(paper.oss_pdf_key)
     return Response(content=pdf_bytes, media_type="application/pdf")
 
@@ -70,7 +93,7 @@ def delete_paper(paper_id: str, db: Session = Depends(get_db)):
     if not paper:
         raise HTTPException(status_code=404, detail="Paper not found")
 
-    storage = OSSStorage()
+    storage = get_storage()
     storage.delete(paper.oss_pdf_key)
     for figure in paper.figures:
         storage.delete(figure.oss_image_key)

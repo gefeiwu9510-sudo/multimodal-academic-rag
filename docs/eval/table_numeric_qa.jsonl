@@ -1,0 +1,10 @@
+{"id": "tn-01", "arxiv_id": "1706.03762", "query_zh": "Transformer base 模型参数量是多少？", "expected_contains": ["65", "million"], "table_label": "Table 3"}
+{"id": "tn-02", "arxiv_id": "1706.03762", "query_zh": "big 模型训练步数是多少？", "expected_contains": ["300", "000", "steps"], "table_label": "Table 3"}
+{"id": "tn-03", "arxiv_id": "1810.04805", "query_zh": "BERT-base 层数和隐藏维度是多少？", "expected_contains": ["12", "768"], "table_label": null}
+{"id": "tn-04", "arxiv_id": "1810.04805", "query_zh": "BERT-large 参数量级是多少？", "expected_contains": ["340", "million"], "table_label": null}
+{"id": "tn-05", "arxiv_id": "2005.14165", "query_zh": "GPT-3 最大模型参数量是多少？", "expected_contains": ["175", "B"], "table_label": null}
+{"id": "tn-06", "arxiv_id": "2010.11929", "query_zh": "ViT-Huge 在 ImageNet 上的准确率大约多少？", "expected_contains": ["88", "83"], "table_label": null}
+{"id": "tn-07", "arxiv_id": "2103.00020", "query_zh": "CLIP ViT-L/14 在 ImageNet 零样本准确率？", "expected_contains": ["76", "75"], "table_label": null}
+{"id": "tn-08", "arxiv_id": "1606.05328", "query_zh": "ResNet-50 层数是多少？", "expected_contains": ["50"], "table_label": null}
+{"id": "tn-09", "arxiv_id": "1606.05328", "query_zh": "ResNet-152 比 ResNet-34 深多少层？", "expected_contains": ["152", "34"], "table_label": null}
+{"id": "tn-10", "arxiv_id": "1409.0473", "query_zh": "RNNsearch 在 WMT14 En-Fr 上的 BLEU？", "expected_contains": ["34", "BLEU"], "table_label": null}

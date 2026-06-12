@@ -10,7 +10,7 @@ export default function PaperUpload({ onUpload }: { onUpload: (file: File) => vo
         ref={ref}
         type="file"
         accept="application/pdf"
-        aria-label="upload"
+        aria-label={t("library.upload")}
         className="hidden"
         onChange={(e) => e.target.files?.[0] && onUpload(e.target.files[0])}
       />

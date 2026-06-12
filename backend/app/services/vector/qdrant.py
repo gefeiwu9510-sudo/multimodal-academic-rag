@@ -15,7 +15,10 @@ VECTOR_SIZE = 1024
 
 class VectorStore:
     def __init__(self):
-        self.client = QdrantClient(url=settings.qdrant_url)
+        self.client = QdrantClient(
+            url=settings.qdrant_url,
+            check_compatibility=False,
+        )
         self.collection = settings.qdrant_collection
 
     def ensure_collection(self):
@@ -36,12 +39,13 @@ class VectorStore:
             query_filter = Filter(
                 must=[FieldCondition(key="paper_id", match=MatchValue(value=paper_id))]
             )
-        return self.client.search(
+        response = self.client.query_points(
             collection_name=self.collection,
-            query_vector=vector,
+            query=vector,
             limit=limit,
             query_filter=query_filter,
         )
+        return response.points
 
     def delete_by_paper(self, paper_id: str):
         self.client.delete(

@@ -100,4 +100,5 @@ class Message(Base):
     citations: Mapped[list | None] = mapped_column(JSON, nullable=True)
     figure_ids: Mapped[list | None] = mapped_column(JSON, nullable=True)
     retrieval_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     session: Mapped["ChatSession"] = relationship(back_populates="messages")

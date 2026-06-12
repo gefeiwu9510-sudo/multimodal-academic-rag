@@ -1,0 +1,20 @@
+{"id": "xr-01", "arxiv_id": "1706.03762", "query_zh": "Transformer 的核心结构是什么？", "expected_keywords_en": ["transformer", "encoder", "decoder"]}
+{"id": "xr-02", "arxiv_id": "1706.03762", "query_zh": "多头自注意力如何计算？", "expected_keywords_en": ["multi-head", "attention", "scaled dot-product"]}
+{"id": "xr-03", "arxiv_id": "1706.03762", "query_zh": "位置编码采用什么方式？", "expected_keywords_en": ["positional", "encoding", "sinusoid"]}
+{"id": "xr-04", "arxiv_id": "1706.03762", "query_zh": "模型在 WMT 英德翻译上的 BLEU 是多少？", "expected_keywords_en": ["BLEU", "28.4", "translation"]}
+{"id": "xr-05", "arxiv_id": "1810.04805", "query_zh": "BERT 的预训练任务有哪些？", "expected_keywords_en": ["masked", "LM", "next sentence"]}
+{"id": "xr-06", "arxiv_id": "1810.04805", "query_zh": "BERT 在 GLUE 基准上相比之前方法提升了多少？", "expected_keywords_en": ["GLUE", "score", "benchmark"]}
+{"id": "xr-07", "arxiv_id": "1810.04805", "query_zh": "什么是双向 Transformer？", "expected_keywords_en": ["bidirectional", "Transformer", "context"]}
+{"id": "xr-08", "arxiv_id": "2005.14165", "query_zh": "GPT-3 有多少参数？", "expected_keywords_en": ["175", "billion", "parameters"]}
+{"id": "xr-09", "arxiv_id": "2005.14165", "query_zh": "few-shot 学习在文中如何定义？", "expected_keywords_en": ["few-shot", "in-context", "examples"]}
+{"id": "xr-10", "arxiv_id": "2005.14165", "query_zh": "GPT-3 在 TriviaQA 上的表现如何？", "expected_keywords_en": ["TriviaQA", "accuracy", "closed-book"]}
+{"id": "xr-11", "arxiv_id": "2103.00020", "query_zh": "CLIP 如何联合训练图像和文本？", "expected_keywords_en": ["contrastive", "image", "text", "pair"]}
+{"id": "xr-12", "arxiv_id": "2103.00020", "query_zh": "CLIP 在 ImageNet 零样本准确率是多少？", "expected_keywords_en": ["ImageNet", "zero-shot", "accuracy"]}
+{"id": "xr-13", "arxiv_id": "2010.11929", "query_zh": "Vision Transformer 如何将图像输入模型？", "expected_keywords_en": ["patch", "16x16", "sequence"]}
+{"id": "xr-14", "arxiv_id": "2010.11929", "query_zh": "ViT 在大规模预训练后与小规模训练有何不同？", "expected_keywords_en": ["pre-train", "large", "data", "JFT"]}
+{"id": "xr-15", "arxiv_id": "1409.0473", "query_zh": "注意力机制在翻译模型中如何对齐？", "expected_keywords_en": ["alignment", "attention", "decoder"]}
+{"id": "xr-16", "arxiv_id": "1409.0473", "query_zh": "RNNsearch 与 RNNencdec 的区别是什么？", "expected_keywords_en": ["RNNsearch", "RNNencdec", "align"]}
+{"id": "xr-17", "arxiv_id": "1312.6114", "query_zh": "VAE 的损失函数包含哪两项？", "expected_keywords_en": ["reconstruction", "KL", "divergence"]}
+{"id": "xr-18", "arxiv_id": "1312.6114", "query_zh": "重参数化技巧的作用是什么？", "expected_keywords_en": ["reparameterization", "gradient", "latent"]}
+{"id": "xr-19", "arxiv_id": "1606.05328", "query_zh": "残差连接解决什么问题？", "expected_keywords_en": ["residual", "degradation", "depth"]}
+{"id": "xr-20", "arxiv_id": "1606.05328", "query_zh": "ResNet-152 在 ImageNet 上的 top-1 错误率是多少？", "expected_keywords_en": ["ImageNet", "error", "152"]}

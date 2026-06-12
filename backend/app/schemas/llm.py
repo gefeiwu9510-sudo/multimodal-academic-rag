@@ -16,6 +16,7 @@ class Citation(BaseModel):
     section: str | None = None
     paper_id: str | None = None
     paper_title: str | None = None
+    bbox: list[float] | None = None
 
 
 class AnswerJSON(BaseModel):

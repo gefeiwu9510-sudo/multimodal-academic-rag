@@ -23,7 +23,7 @@ def test_paper_chat_returns_answer(client, db_session):
         "retrieval_snapshot": {"chunk_ids": [], "chunk_scores": [], "figure_ids": []},
     }
     with patch("app.api.chat.run_rag", new=AsyncMock(return_value=mock_result)), patch(
-        "app.api.chat.OSSStorage"
+        "app.api.chat.get_storage"
     ):
         response = client.post(
             f"/api/papers/{paper_id}/chat", json={"message": "What is the result?"}

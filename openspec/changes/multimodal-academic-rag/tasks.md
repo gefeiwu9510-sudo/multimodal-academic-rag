@@ -8,8 +8,8 @@
 
 ## 2. Parser Spike
 
-- [ ] 2.1 Collect 5–10 benchmark PDFs (dual-column, multi-figure, complex tables)
-- [ ] 2.2 Run MinerU and Docling on benchmark set; score text, table, figure, bbox accuracy
+- [x] 2.1 Collect 5–10 benchmark PDFs (dual-column, multi-figure, complex tables)
+- [x] 2.2 Run MinerU and Docling on benchmark set; score text, table, figure, bbox accuracy
 - [x] 2.3 Document parser selection and acceptance thresholds in `docs/parser-spike.md`
 
 ## 3. Data Model & Storage
@@ -81,7 +81,7 @@
 
 ## 12. Quality & Evaluation
 
-- [ ] 12.1 Create cross-lingual retrieval eval set (20 CN queries over EN papers)
-- [ ] 12.2 Create table numeric QA eval set
-- [ ] 12.3 Create figure linkage spot-check set
-- [ ] 12.4 Run DeepSeek vs Qwen-Max comparison on eval set; document results
+- [x] 12.1 Create cross-lingual retrieval eval set (20 CN queries over EN papers)
+- [x] 12.2 Create table numeric QA eval set
+- [x] 12.3 Create figure linkage spot-check set
+- [x] 12.4 Run DeepSeek vs Qwen-Max comparison on eval set; document results

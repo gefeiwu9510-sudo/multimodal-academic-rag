@@ -8,6 +8,7 @@ class ParsedChunk:
     page_start: int
     page_end: int
     text: str
+    bbox: list[float] | None = None
 
 
 @dataclass

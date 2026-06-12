@@ -36,24 +36,30 @@ MultiModeRAG/
 └── environment.yml   # conda 环境（Python 3.11）
 ```
 
+## 运行方式（固定）
+
+**混合开发**：Docker 只跑 **Qdrant**；API、前端、MinerU 在本机。  
+**默认 LLM**：**DeepSeek-V3**（`LLM_PROVIDER=deepseek`，Settings 可切 Qwen-Max）。
+
+详细说明见 [`docs/hybrid-dev.md`](docs/hybrid-dev.md)。v1.1 优化项见 [`docs/optimization-backlog.md`](docs/optimization-backlog.md)。
+
 ## 前置条件
 
-- **Python** ≥ 3.11（推荐 3.14 跑测试；避免旧版 Anaconda 3.10）
+- **Python** ≥ 3.11（backend 推荐 3.14；MinerU 需 3.12 独立 venv）
 - **Node.js** ≥ 18
-- **Docker Desktop** — 混合模式下仅用于 Qdrant
-- 云服务 API Key：阿里云 OSS、SiliconFlow、DeepSeek 或 DashScope
+- **Docker Desktop** — 仅用于 Qdrant
+- **API Key**：SiliconFlow（必填）、DeepSeek（默认 LLM）；OSS 可选（未配则用本地存储）
 
-## 快速开始（混合模式，推荐）
-
-默认：**Docker 只跑 Qdrant**，API 与前端在本机运行。
+## 快速开始
 
 ### 1. 克隆与配置
 
-```bash
+```powershell
 git clone https://github.com/gefeiwu9510-sudo/multimodal-academic-rag.git
 cd multimodal-academic-rag
-copy .env.example .env   # Windows
-# 编辑 .env，填入 OSS、SiliconFlow、LLM 等 Key
+copy .env.example .env
+# 填入 SILICONFLOW_API_KEY、DEEPSEEK_API_KEY；LLM_PROVIDER=deepseek 为默认
+.\scripts\setup_mineru.ps1   # 首次：MinerU 解析环境
 ```
 
 ### 2. 启动 Qdrant
@@ -86,14 +92,9 @@ npm run dev
 .\scripts\dev.ps1
 ```
 
-## 全 Docker 模式（可选）
+## 全 Docker 模式（不推荐）
 
-```bash
-docker compose --profile full up --build
-```
-
-- Frontend: http://localhost:5173  
-- API: http://localhost:8000/health  
+`--profile full` 的 API 镜像**不支持 MinerU**。仅用于无 PDF 解析需求的演示；日常使用请用混合开发。
 
 ## 环境变量
 
@@ -104,7 +105,8 @@ docker compose --profile full up --build
 | `QDRANT_URL` | 混合模式用 `http://localhost:6333` |
 | `OSS_*` | PDF 与图表存储 |
 | `SILICONFLOW_API_KEY` | Embedding + Rerank |
-| `DEEPSEEK_API_KEY` / `DASHSCOPE_API_KEY` | LLM（Settings 中选择其一） |
+| `LLM_PROVIDER` | 默认 `deepseek`；可选 `dashscope`（Qwen-Max） |
+| `DEEPSEEK_API_KEY` / `DASHSCOPE_API_KEY` | 对应 LLM 的 Key |
 
 > 切勿提交 `.env` 到 Git。
 
@@ -132,15 +134,12 @@ cd frontend && npm test
 
 ## 解析器说明
 
-当前 `PARSER=docling` 实际使用 **StubParser**（开发用占位数据）。正式 PDF 解析需完成 MinerU / Docling 对比实验，见 [`docs/parser-spike.md`](docs/parser-spike.md)。
+默认 **`PARSER=mineru`**（`.env` 可改）。需先运行 `.\scripts\setup_mineru.ps1` 创建 `.venv-mineru`；仅混合开发模式（本机 API），全 Docker api 镜像暂不支持 MinerU。对比报告见 [`docs/parser-spike.md`](docs/parser-spike.md)。
 
-## 路线图
+## 版本状态
 
-- [ ] Parser spike（MinerU vs Docling）
-- [ ] 评测集：跨语言检索、表格 QA、图表联动
-- [ ] DeepSeek vs Qwen-Max 对比报告
-
-详细任务进度见 [`openspec/changes/multimodal-academic-rag/tasks.md`](openspec/changes/multimodal-academic-rag/tasks.md)。
+- **v1**：OpenSpec 53/53 完成（见 [`tasks.md`](openspec/changes/multimodal-academic-rag/tasks.md)）
+- **v1.1**：见 [`docs/optimization-backlog.md`](docs/optimization-backlog.md)（表格 QA、图表联动等）
 
 ## License
 

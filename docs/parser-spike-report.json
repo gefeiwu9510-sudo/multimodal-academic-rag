@@ -1,0 +1,270 @@
+[
+  {
+    "parser": "docling",
+    "pdf": "1312.6114-vae.pdf",
+    "elapsed_sec": 23.7,
+    "chunk_count": 73,
+    "table_count": 0,
+    "figure_count": 3,
+    "warning_count": 1,
+    "warnings": [
+      "no_tables_detected"
+    ],
+    "error": null
+  },
+  {
+    "parser": "mineru",
+    "pdf": "1312.6114-vae.pdf",
+    "elapsed_sec": 90.32,
+    "chunk_count": 90,
+    "table_count": 0,
+    "figure_count": 3,
+    "warning_count": 1,
+    "warnings": [
+      "no_tables_detected"
+    ],
+    "error": null
+  },
+  {
+    "parser": "stub",
+    "pdf": "1312.6114-vae.pdf",
+    "elapsed_sec": 0.0,
+    "chunk_count": 1,
+    "table_count": 1,
+    "figure_count": 1,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "parser": "docling",
+    "pdf": "1409.0473-nmt.pdf",
+    "elapsed_sec": 387.16,
+    "chunk_count": 115,
+    "table_count": 1,
+    "figure_count": 3,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "parser": "mineru",
+    "pdf": "1409.0473-nmt.pdf",
+    "elapsed_sec": 134.98,
+    "chunk_count": 109,
+    "table_count": 3,
+    "figure_count": 5,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "parser": "stub",
+    "pdf": "1409.0473-nmt.pdf",
+    "elapsed_sec": 0.0,
+    "chunk_count": 1,
+    "table_count": 1,
+    "figure_count": 1,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "parser": "docling",
+    "pdf": "1606.05328-resnet.pdf",
+    "elapsed_sec": 40.35,
+    "chunk_count": 67,
+    "table_count": 2,
+    "figure_count": 8,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "parser": "mineru",
+    "pdf": "1606.05328-resnet.pdf",
+    "elapsed_sec": 90.72,
+    "chunk_count": 43,
+    "table_count": 2,
+    "figure_count": 11,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "parser": "stub",
+    "pdf": "1606.05328-resnet.pdf",
+    "elapsed_sec": 0.0,
+    "chunk_count": 1,
+    "table_count": 1,
+    "figure_count": 1,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "parser": "docling",
+    "pdf": "1706.03762-attention.pdf",
+    "elapsed_sec": 72.7,
+    "chunk_count": 81,
+    "table_count": 2,
+    "figure_count": 3,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "parser": "mineru",
+    "pdf": "1706.03762-attention.pdf",
+    "elapsed_sec": 143.08,
+    "chunk_count": 75,
+    "table_count": 4,
+    "figure_count": 3,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "parser": "stub",
+    "pdf": "1706.03762-attention.pdf",
+    "elapsed_sec": 0.01,
+    "chunk_count": 1,
+    "table_count": 1,
+    "figure_count": 1,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "parser": "docling",
+    "pdf": "1810.04805-bert.pdf",
+    "elapsed_sec": 85.02,
+    "chunk_count": 101,
+    "table_count": 7,
+    "figure_count": 2,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "parser": "mineru",
+    "pdf": "1810.04805-bert.pdf",
+    "elapsed_sec": 194.85,
+    "chunk_count": 137,
+    "table_count": 8,
+    "figure_count": 7,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "parser": "stub",
+    "pdf": "1810.04805-bert.pdf",
+    "elapsed_sec": 0.0,
+    "chunk_count": 1,
+    "table_count": 1,
+    "figure_count": 1,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "parser": "docling",
+    "pdf": "2005.14165-gpt3.pdf",
+    "elapsed_sec": 192.45,
+    "chunk_count": 49,
+    "table_count": 4,
+    "figure_count": 5,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "parser": "mineru",
+    "pdf": "2005.14165-gpt3.pdf",
+    "elapsed_sec": 838.46,
+    "chunk_count": 253,
+    "table_count": 47,
+    "figure_count": 13,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "parser": "stub",
+    "pdf": "2005.14165-gpt3.pdf",
+    "elapsed_sec": 0.0,
+    "chunk_count": 1,
+    "table_count": 1,
+    "figure_count": 1,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "parser": "docling",
+    "pdf": "2010.11929-vit.pdf",
+    "elapsed_sec": 31.63,
+    "chunk_count": 63,
+    "table_count": 2,
+    "figure_count": 6,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "parser": "mineru",
+    "pdf": "2010.11929-vit.pdf",
+    "elapsed_sec": 215.15,
+    "chunk_count": 82,
+    "table_count": 9,
+    "figure_count": 5,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "parser": "stub",
+    "pdf": "2010.11929-vit.pdf",
+    "elapsed_sec": 0.0,
+    "chunk_count": 1,
+    "table_count": 1,
+    "figure_count": 1,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "parser": "docling",
+    "pdf": "2103.00020-clip.pdf",
+    "elapsed_sec": 41.49,
+    "chunk_count": 73,
+    "table_count": 3,
+    "figure_count": 5,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "parser": "mineru",
+    "pdf": "2103.00020-clip.pdf",
+    "elapsed_sec": 560.35,
+    "chunk_count": 186,
+    "table_count": 20,
+    "figure_count": 5,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  },
+  {
+    "parser": "stub",
+    "pdf": "2103.00020-clip.pdf",
+    "elapsed_sec": 0.0,
+    "chunk_count": 1,
+    "table_count": 1,
+    "figure_count": 1,
+    "warning_count": 0,
+    "warnings": [],
+    "error": null
+  }
+]

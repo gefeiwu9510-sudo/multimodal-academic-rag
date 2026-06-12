@@ -1,104 +1,157 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { addTag, removeTag } from "../api/client";
+import { reindexPaper } from "../api/client";
 import StatusBadge from "./StatusBadge";
+import ConfirmDialog from "./ConfirmDialog";
+import { formatDuration } from "../utils/indexingTime";
+import { filterDisplayWarnings, formatParseWarnings } from "../utils/parseWarnings";
 import type { Paper } from "../types/paper";
 
 export default function PaperCard({
   paper,
   onDelete,
-  onUpdate,
+  onReindex,
 }: {
   paper: Paper;
   onDelete: (id: string) => void;
   onUpdate: (paper: Paper) => void;
+  onReindex?: (paper: Paper) => void;
 }) {
   const { t } = useTranslation();
-  const [newTag, setNewTag] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [now, setNow] = useState(Date.now());
   const canRead = paper.status === "ready" || paper.status === "partial";
+  const displayWarnings = filterDisplayWarnings(paper.parse_warnings, paper.parse_stats);
+  const stats = paper.parse_stats;
+  const parserLabel =
+    stats?.indexing_parser === "mineru"
+      ? t("library.parserMineru")
+      : stats?.indexing_parser === "docling"
+        ? t("library.parserDocling")
+        : null;
+  const estimatedSec = stats?.indexing_estimated_sec;
+  const startedAt = stats?.indexing_started_at
+    ? new Date(stats.indexing_started_at).getTime()
+    : null;
+  const elapsedSec =
+    startedAt && (paper.status === "processing" || paper.status === "pending")
+      ? Math.floor((now - startedAt) / 1000)
+      : null;
 
-  const handleAddTag = async () => {
-    const tag = newTag.trim();
-    if (!tag || busy || paper.tags.includes(tag)) return;
-    setBusy(true);
-    try {
-      const updated = await addTag(paper.id, tag);
-      onUpdate(updated);
-      setNewTag("");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleRemoveTag = async (tag: string) => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const updated = await removeTag(paper.id, tag);
-      onUpdate(updated);
-    } finally {
-      setBusy(false);
-    }
-  };
+  useEffect(() => {
+    if (paper.status !== "processing" && paper.status !== "pending") return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [paper.status]);
 
   return (
-    <div className="border rounded-lg p-4 flex justify-between items-start">
-      <div className="flex-1 min-w-0">
-        <h3 className="font-medium">{paper.title}</h3>
-        <div className="mt-1 flex gap-2 items-center flex-wrap">
-          <StatusBadge status={paper.status} />
-          {paper.tags.map((tag) => (
-            <span
-              key={tag}
-              className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded inline-flex items-center gap-1"
+    <>
+      <div className="border rounded-lg p-4 flex justify-between items-start">
+        <div className="flex-1 min-w-0">
+          <h3 className="font-medium">{paper.title}</h3>
+          <div className="mt-1 flex gap-2 items-center flex-wrap">
+            <StatusBadge status={paper.status} />
+          </div>
+          {(paper.status === "pending" || paper.status === "processing") && (
+            <>
+              {parserLabel && (
+                <p className="text-xs text-gray-500 mt-2">
+                  {t("library.indexingParser", { parser: parserLabel })}
+                </p>
+              )}
+              {estimatedSec != null && (
+                <p className="text-xs text-gray-600 mt-1">
+                  {elapsedSec != null && paper.status === "processing"
+                    ? t("library.indexingProgress", {
+                        elapsed: formatDuration(elapsedSec, t),
+                        estimated: formatDuration(estimatedSec, t),
+                      })
+                    : t("library.indexingPending", {
+                        estimated: formatDuration(estimatedSec, t),
+                      })}
+                </p>
+              )}
+            </>
+          )}
+          {(paper.status === "ready" || paper.status === "partial") && stats && (
+            <>
+              <p className="text-xs text-gray-600 mt-2">
+                {t("library.parseStats", {
+                  chunks: stats.chunks ?? 0,
+                  tables: stats.tables ?? 0,
+                  figures: stats.figures ?? 0,
+                })}
+              </p>
+              {parserLabel && (
+                <p className="text-xs text-gray-500 mt-1">
+                  {t("library.indexingParser", { parser: parserLabel })}
+                </p>
+              )}
+              {stats.indexing_duration_sec != null && estimatedSec != null && (
+                <p className="text-xs text-gray-500 mt-1">
+                  {t("library.indexingDone", {
+                    actual: formatDuration(stats.indexing_duration_sec, t),
+                    estimated: formatDuration(estimatedSec, t),
+                  })}
+                </p>
+              )}
+            </>
+          )}
+          {displayWarnings.length > 0 && (
+            <p
+              className={`text-xs mt-2 ${paper.status === "partial" ? "text-orange-600" : "text-gray-500"}`}
             >
-              {tag}
-              <button
-                type="button"
-                aria-label={t("library.removeTag", { tag })}
-                onClick={() => handleRemoveTag(tag)}
-                disabled={busy}
-                className="text-blue-500 hover:text-blue-800 disabled:opacity-50"
-              >
-                ×
-              </button>
-            </span>
-          ))}
+              {formatParseWarnings(displayWarnings, t)}
+            </p>
+          )}
         </div>
-        <div className="mt-2 flex gap-1 items-center">
-          <input
-            value={newTag}
-            onChange={(e) => setNewTag(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && handleAddTag()}
-            placeholder={t("library.addTagPlaceholder")}
-            aria-label={t("library.addTagPlaceholder")}
-            className="text-xs border rounded px-2 py-0.5 w-28"
-          />
+        <div className="flex gap-2 shrink-0 ml-4">
+          {canRead && (
+            <Link to={`/papers/${paper.id}`} className="text-sm text-blue-600">
+              {t("library.read")}
+            </Link>
+          )}
+          {(paper.status === "ready" || paper.status === "partial") && onReindex && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await reindexPaper(paper.id);
+                  onReindex(paper);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              className="text-sm text-gray-600 disabled:opacity-50"
+            >
+              {t("library.reindex")}
+            </button>
+          )}
           <button
             type="button"
-            onClick={handleAddTag}
-            disabled={busy || !newTag.trim()}
-            className="text-xs text-blue-600 disabled:opacity-50"
+            onClick={() => setConfirmDelete(true)}
+            className="text-sm text-red-500"
           >
-            {t("library.addTag")}
+            {t("library.delete")}
           </button>
         </div>
-        {paper.status === "partial" && paper.parse_warnings.length > 0 && (
-          <p className="text-xs text-orange-600 mt-2">{paper.parse_warnings.join("; ")}</p>
-        )}
       </div>
-      <div className="flex gap-2 shrink-0 ml-4">
-        {canRead && (
-          <Link to={`/papers/${paper.id}`} className="text-sm text-blue-600">
-            Read
-          </Link>
-        )}
-        <button type="button" onClick={() => onDelete(paper.id)} className="text-sm text-red-500">
-          Delete
-        </button>
-      </div>
-    </div>
+      <ConfirmDialog
+        open={confirmDelete}
+        title={t("library.deleteConfirmTitle")}
+        message={t("library.deleteConfirmMessage")}
+        confirmLabel={t("library.delete")}
+        cancelLabel={t("common.cancel")}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          setConfirmDelete(false);
+          onDelete(paper.id);
+        }}
+      />
+    </>
   );
 }

@@ -15,6 +15,16 @@ __pycache__/
 
 # Backend runtime data
 backend/data/
+backend/data/local_storage/
+
+# Benchmark PDFs (download via scripts/fetch_benchmark_pdfs.py)
+.venv-mineru/
+
+docs/fixtures/papers/*.pdf
+docs/eval/paper_map.json
+docs/eval/results.json
+data/mineru-spike/
+data/mineru-parse/
 
 # Node
 node_modules/

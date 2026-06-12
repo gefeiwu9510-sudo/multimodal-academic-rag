@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     rerank_top_k_recall: int = 25
     rerank_top_k_final: int = 5
 
-    parser: str = "docling"
+    parser: str = "mineru"
 
 
 settings = Settings()
