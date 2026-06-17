@@ -41,6 +41,7 @@ def test_enrich_figure_citation_attaches_figure_bbox():
         "page_start": 2,
         "mentioned_labels": ["Figure 2"],
         "section": "Methods",
+        "text": "The model uses attention layers throughout.",
         "structured": {"bbox": [0.1, 0.15, 0.6, 0.22]},
     }
     cit = enrich_citation(
@@ -72,6 +73,7 @@ def test_text_citation_uses_paragraph_bbox_not_figure():
         "page_start": 2,
         "mentioned_labels": ["Figure 2"],
         "section": "Methods",
+        "text": "The model uses attention layers throughout.",
         "structured": {"bbox": [0.1, 0.15, 0.6, 0.22]},
     }
     cit = enrich_citation(
@@ -81,6 +83,7 @@ def test_text_citation_uses_paragraph_bbox_not_figure():
     )
     assert cit["page"] == 2
     assert cit["bbox"] == [0.1, 0.15, 0.6, 0.22]
+    assert cit["excerpt"] == "The model uses attention layers throughout."
 
 
 def test_usable_bbox_rejects_full_page():

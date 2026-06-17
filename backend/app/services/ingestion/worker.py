@@ -12,7 +12,12 @@ from app.services.labels.extract import extract_mentioned_labels
 from app.services.parsing.docling_parser import DoclingParser
 from app.services.parsing.mineru_parser import MinerUParser
 from app.services.ingestion.images import is_valid_image, prepare_figure_images
-from app.services.ingestion.timing import estimate_indexing_seconds
+from app.services.ingestion.timing import (
+    count_pdf_pages,
+    estimate_after_parse,
+    estimate_indexing_seconds,
+    load_history_sec_per_page,
+)
 from app.services.parsing.pdf_metadata import extract_pdf_metadata, format_paper_title
 from app.services.parsing.status import resolve_parse_status
 from app.services.parsing.stub_parser import StubParser
@@ -67,10 +72,17 @@ def run_indexing(paper_id: str):
     try:
         pdf_bytes = storage.download_bytes(paper.oss_pdf_key)
         parser_mode = get_parser_mode()
+        page_count = count_pdf_pages(pdf_bytes)
+        history = load_history_sec_per_page(db, exclude_paper_id=paper_id)
         stats["indexing_parser"] = parser_mode
         stats["indexing_estimated_sec"] = estimate_indexing_seconds(
-            len(pdf_bytes), parser_mode
+            len(pdf_bytes),
+            parser_mode,
+            page_count=page_count,
+            history_sec_per_page=history,
         )
+        if page_count:
+            stats["pdf_pages"] = page_count
         paper.parse_stats = stats
         db.commit()
         tmp_path = _write_temp_pdf(pdf_bytes, paper_id)
@@ -89,6 +101,16 @@ def run_indexing(paper_id: str):
             title=parsed_title or pdf_meta.get("title"),
             fallback=paper.title,
         )
+
+        elapsed = max(1, int((datetime.now(timezone.utc) - started_at).total_seconds()))
+        stats["indexing_estimated_sec"] = estimate_after_parse(
+            elapsed,
+            chunk_count=len(result.chunks) + len(result.tables),
+            figure_count=len(result.figures),
+            parser=parser_mode,
+        )
+        paper.parse_stats = stats
+        db.commit()
 
         chunk_records: list[Chunk] = []
         for parsed_chunk in result.chunks:

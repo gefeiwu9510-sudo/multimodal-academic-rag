@@ -19,7 +19,7 @@ type UiMessage = {
 
 interface Props {
   paperId: string;
-  onNavigate: (page: number, bbox?: number[]) => void;
+  onNavigate: (page: number, bbox?: number[], excerpt?: string) => void;
 }
 
 function historyToUi(messages: HistoryMessage[]): UiMessage[] {

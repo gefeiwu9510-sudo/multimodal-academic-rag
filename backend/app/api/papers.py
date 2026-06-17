@@ -7,7 +7,11 @@ from sqlalchemy.orm import Session
 from app.db.models import Paper, ParseStatus
 from app.db.session import get_db
 from app.schemas.paper import PaperResponse, TagRequest
-from app.services.ingestion.timing import estimate_indexing_seconds
+from app.services.ingestion.timing import (
+    count_pdf_pages,
+    estimate_indexing_seconds,
+    load_history_sec_per_page,
+)
 from app.services.ingestion.worker import run_indexing
 from app.services.settings.store import get_parser_mode
 from app.services.storage.factory import get_storage
@@ -31,6 +35,9 @@ async def upload_paper(
     storage = get_storage()
     storage.upload_bytes(content, oss_key, "application/pdf")
 
+    parser_mode = get_parser_mode()
+    page_count = count_pdf_pages(content)
+    history = load_history_sec_per_page(db)
     paper = Paper(
         id=paper_id,
         title=file.filename or "Untitled",
@@ -38,9 +45,13 @@ async def upload_paper(
         status=ParseStatus.PENDING,
         parse_stats={
             "indexing_estimated_sec": estimate_indexing_seconds(
-                len(content), get_parser_mode()
+                len(content),
+                parser_mode,
+                page_count=page_count,
+                history_sec_per_page=history,
             ),
-            "indexing_parser": get_parser_mode(),
+            "indexing_parser": parser_mode,
+            "pdf_pages": page_count or None,
         },
     )
     db.add(paper)

@@ -7,6 +7,7 @@ export interface Citation {
   paper_id?: string;
   paper_title?: string;
   bbox?: number[];
+  excerpt?: string;
 }
 
 export interface FigureThumb {

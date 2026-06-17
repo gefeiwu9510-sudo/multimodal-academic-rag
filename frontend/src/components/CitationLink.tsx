@@ -6,7 +6,7 @@ interface Props {
   citation: Citation;
   index: number;
   figures: FigureThumb[];
-  onNavigate: (page: number, bbox?: number[]) => void;
+  onNavigate: (page: number, bbox?: number[], excerpt?: string) => void;
 }
 
 export default function CitationLink({ citation, index, figures, onNavigate }: Props) {
@@ -21,8 +21,8 @@ export default function CitationLink({ citation, index, figures, onNavigate }: P
     <button
       type="button"
       onClick={() => {
-        const { page, bbox } = resolveCitationNav(citation, figures);
-        onNavigate(page, bbox);
+        const { page, bbox, excerpt } = resolveCitationNav(citation, figures);
+        onNavigate(page, bbox, excerpt);
       }}
       className="text-xs text-blue-600 hover:underline mx-0.5"
     >

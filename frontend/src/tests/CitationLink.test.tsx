@@ -23,6 +23,6 @@ describe("CitationLink", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button"));
-    expect(onNavigate).toHaveBeenCalledWith(7, [0.1, 0.2, 0.5, 0.6]);
+    expect(onNavigate).toHaveBeenCalledWith(7, [0.1, 0.2, 0.5, 0.6], undefined);
   });
 });

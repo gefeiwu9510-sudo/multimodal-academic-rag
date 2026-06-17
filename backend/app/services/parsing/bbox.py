@@ -51,3 +51,29 @@ def from_docling_bbox(
     if y1 <= y0:
         return None
     return [x0, y0, x1, y1]
+
+
+def _clamp_bbox(x0: float, y0: float, x1: float, y1: float) -> list[float] | None:
+    norm = [clamp01(x0), clamp01(y0), clamp01(x1), clamp01(y1)]
+    if norm[2] <= norm[0] or norm[3] <= norm[1]:
+        return None
+    return norm
+
+
+def from_mineru_bbox(
+    bbox: list[float] | None,
+    *,
+    page_w: float = 595.0,
+    page_h: float = 842.0,
+) -> list[float] | None:
+    """MinerU content_list bbox: 0–1, 0–1000, or absolute PDF points."""
+    if not bbox or len(bbox) != 4:
+        return None
+    x0, y0, x1, y1 = (float(v) for v in bbox)
+    max_val = max(abs(x0), abs(y0), abs(x1), abs(y1))
+    if max_val <= 1.5:
+        return _clamp_bbox(x0, y0, x1, y1)
+    if max_val <= 1000.0:
+        # MinerU pipeline: each axis normalized to 0–1000 independently.
+        return _clamp_bbox(x0 / 1000.0, y0 / 1000.0, x1 / 1000.0, y1 / 1000.0)
+    return _clamp_bbox(x0 / page_w, y0 / page_h, x1 / page_w, y1 / page_h)

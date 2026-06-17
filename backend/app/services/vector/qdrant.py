@@ -15,10 +15,7 @@ VECTOR_SIZE = 1024
 
 class VectorStore:
     def __init__(self):
-        self.client = QdrantClient(
-            url=settings.qdrant_url,
-            check_compatibility=False,
-        )
+        self.client = QdrantClient(url=settings.qdrant_url)
         self.collection = settings.qdrant_collection
 
     def ensure_collection(self):

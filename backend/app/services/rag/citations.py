@@ -57,6 +57,8 @@ def enrich_citation(
             bbox = usable_bbox(structured.get("bbox"))
             if bbox:
                 cit["bbox"] = bbox
+            if chunk.get("text"):
+                cit["excerpt"] = str(chunk["text"])[:160].strip()
             elif chunk.get("mentioned_labels"):
                 figure = find_figure_for_citation(
                     None, chunk.get("mentioned_labels"), figures

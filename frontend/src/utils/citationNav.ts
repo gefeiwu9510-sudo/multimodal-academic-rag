@@ -33,15 +33,11 @@ export function bboxToViewportRect(
   const normalized = normalizeBbox(bbox);
   if (!normalized) return null;
   const [nx0, ny0, nx1, ny1] = normalized;
-  const pageW = viewport.width / viewport.scale;
-  const pageH = viewport.height / viewport.scale;
-  const pdfRect = [nx0 * pageW, (1 - ny1) * pageH, nx1 * pageW, (1 - ny0) * pageH];
-  const [vx0, vy0, vx1, vy1] = viewport.convertToViewportRectangle(pdfRect);
   return {
-    left: Math.min(vx0, vx1),
-    top: Math.min(vy0, vy1),
-    width: Math.abs(vx1 - vx0),
-    height: Math.abs(vy1 - vy0),
+    left: nx0 * viewport.width,
+    top: ny0 * viewport.height,
+    width: (nx1 - nx0) * viewport.width,
+    height: (ny1 - ny0) * viewport.height,
   };
 }
 
@@ -60,7 +56,7 @@ export function normalizeBbox(bbox?: number[]): number[] | undefined {
 export function resolveCitationNav(
   citation: Citation,
   figures: FigureThumb[],
-): { page: number; bbox?: number[] } {
+): { page: number; bbox?: number[]; excerpt?: string } {
   let page = Math.max(1, Math.round(Number(citation.page) || 1));
   let bbox = normalizeBbox(citation.bbox);
 
@@ -72,5 +68,5 @@ export function resolveCitationNav(
     }
   }
 
-  return { page, bbox };
+  return { page, bbox, excerpt: citation.excerpt };
 }

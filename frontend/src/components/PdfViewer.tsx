@@ -4,6 +4,7 @@ import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import pdfjsWorker from "pdfjs-dist/legacy/build/pdf.worker.mjs?url";
 import BboxOverlay from "./BboxOverlay";
 import { bboxToViewportRect, normalizeBbox } from "../utils/citationNav";
+import { refineBboxFromTextLayer } from "../utils/pdfTextBbox";
 import type { NavTarget } from "../hooks/usePdfNavigation";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
@@ -34,7 +35,19 @@ export default function PdfViewer({ url, navTarget }: Props) {
     bbox: number[];
     page: number;
     seq: number;
+    excerpt?: string;
   } | null>(null);
+  const [refinedBbox, setRefinedBbox] = useState<number[] | null>(null);
+
+  const clearHighlight = () => {
+    setHighlight(null);
+    setRefinedBbox(null);
+  };
+
+  const goToPage = (next: number) => {
+    clearHighlight();
+    setPageNum(next);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -72,7 +85,8 @@ export default function PdfViewer({ url, navTarget }: Props) {
     const page = clampPage(navTarget.page, pdf?.numPages);
     setPageNum(page);
     const bbox = normalizeBbox(navTarget.bbox);
-    setHighlight(bbox ? { bbox, page, seq: navTarget.seq } : null);
+    setRefinedBbox(null);
+    setHighlight(bbox ? { bbox, page, seq: navTarget.seq, excerpt: navTarget.excerpt } : null);
     pageWrapRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     containerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   }, [navTarget, pdf?.numPages]);
@@ -108,12 +122,31 @@ export default function PdfViewer({ url, navTarget }: Props) {
     };
   }, [pdf, pageNum, loading, error, navTarget?.seq]);
 
+  useEffect(() => {
+    if (!pdf || !highlight || !viewport || highlight.page !== pageNum) return;
+    let cancelled = false;
+    const seed = highlight.bbox;
+    pdf
+      .getPage(pageNum)
+      .then((page) => refineBboxFromTextLayer(page, viewport, seed, highlight.excerpt))
+      .then((refined) => {
+        if (!cancelled) setRefinedBbox(refined);
+      })
+      .catch(() => {
+        if (!cancelled) setRefinedBbox(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pdf, pageNum, viewport, highlight]);
+
   const activeHighlight =
     highlight && pageNum === highlight.page ? highlight : null;
+  const displayBbox = activeHighlight
+    ? (refinedBbox ?? activeHighlight.bbox)
+    : null;
   const highlightRect =
-    activeHighlight?.bbox && viewport
-      ? bboxToViewportRect(activeHighlight.bbox, viewport)
-      : null;
+    displayBbox && viewport ? bboxToViewportRect(displayBbox, viewport) : null;
 
   return (
     <div ref={containerRef} className="relative overflow-auto border rounded bg-gray-100 flex-1 min-h-0">
@@ -149,7 +182,7 @@ export default function PdfViewer({ url, navTarget }: Props) {
           type="button"
           aria-label={t("reader.prevPage")}
           disabled={pageNum <= 1 || loading || !!error}
-          onClick={() => setPageNum((p) => p - 1)}
+          onClick={() => goToPage(pageNum - 1)}
         >
           ◀
         </button>
@@ -160,7 +193,7 @@ export default function PdfViewer({ url, navTarget }: Props) {
           type="button"
           aria-label={t("reader.nextPage")}
           disabled={!pdf || pageNum >= pdf.numPages || loading || !!error}
-          onClick={() => setPageNum((p) => p + 1)}
+          onClick={() => goToPage(pageNum + 1)}
         >
           ▶
         </button>

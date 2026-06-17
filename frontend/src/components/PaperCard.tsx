@@ -14,13 +14,14 @@ export default function PaperCard({
   onReindex,
 }: {
   paper: Paper;
-  onDelete: (id: string) => void;
+  onDelete: (id: string) => void | Promise<void>;
   onUpdate: (paper: Paper) => void;
   onReindex?: (paper: Paper) => void;
 }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const canRead = paper.status === "ready" || paper.status === "partial";
   const displayWarnings = filterDisplayWarnings(paper.parse_warnings, paper.parse_stats);
@@ -64,10 +65,17 @@ export default function PaperCard({
               {estimatedSec != null && (
                 <p className="text-xs text-gray-600 mt-1">
                   {elapsedSec != null && paper.status === "processing"
-                    ? t("library.indexingProgress", {
-                        elapsed: formatDuration(elapsedSec, t),
-                        estimated: formatDuration(estimatedSec, t),
-                      })
+                    ? elapsedSec >= estimatedSec
+                      ? t("library.indexingProgressLong", {
+                          elapsed: formatDuration(elapsedSec, t),
+                        })
+                      : t("library.indexingProgress", {
+                          elapsed: formatDuration(elapsedSec, t),
+                          remaining: formatDuration(
+                            Math.max(0, estimatedSec - elapsedSec),
+                            t,
+                          ),
+                        })
                     : t("library.indexingPending", {
                         estimated: formatDuration(estimatedSec, t),
                       })}
@@ -98,6 +106,9 @@ export default function PaperCard({
                 </p>
               )}
             </>
+          )}
+          {deleteError && (
+            <p className="text-xs mt-2 text-red-600">{deleteError}</p>
           )}
           {displayWarnings.length > 0 && (
             <p
@@ -147,9 +158,19 @@ export default function PaperCard({
         confirmLabel={t("library.delete")}
         cancelLabel={t("common.cancel")}
         onCancel={() => setConfirmDelete(false)}
-        onConfirm={() => {
+        onConfirm={async () => {
           setConfirmDelete(false);
-          onDelete(paper.id);
+          setDeleteError(null);
+          setBusy(true);
+          try {
+            await onDelete(paper.id);
+          } catch (err) {
+            setDeleteError(
+              err instanceof Error ? err.message : t("library.deleteFailed"),
+            );
+          } finally {
+            setBusy(false);
+          }
         }}
       />
     </>

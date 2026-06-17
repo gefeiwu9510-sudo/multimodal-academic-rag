@@ -9,6 +9,7 @@ import subprocess
 from html.parser import HTMLParser
 from pathlib import Path
 
+from app.services.parsing.bbox import from_mineru_bbox
 from app.services.parsing.base import (
     ParseResult,
     ParsedChunk,
@@ -51,26 +52,7 @@ def _norm_bbox(
     page_w: float = 595.0,
     page_h: float = 842.0,
 ) -> list[float] | None:
-    if not bbox or len(bbox) != 4:
-        return None
-    x0, y0, x1, y1 = (float(v) for v in bbox)
-    if max(abs(x0), abs(y0), abs(x1), abs(y1)) <= 1.5:
-        norm = [
-            max(0.0, min(1.0, x0)),
-            max(0.0, min(1.0, y0)),
-            max(0.0, min(1.0, x1)),
-            max(0.0, min(1.0, y1)),
-        ]
-    else:
-        norm = [
-            max(0.0, min(1.0, x0 / page_w)),
-            max(0.0, min(1.0, y0 / page_h)),
-            max(0.0, min(1.0, x1 / page_w)),
-            max(0.0, min(1.0, y1 / page_h)),
-        ]
-    if norm[2] <= norm[0] or norm[3] <= norm[1]:
-        return None
-    return norm
+    return from_mineru_bbox(bbox, page_w=page_w, page_h=page_h)
 
 
 class _SimpleTableParser(HTMLParser):
